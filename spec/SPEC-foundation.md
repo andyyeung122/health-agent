@@ -1,6 +1,6 @@
 # Spec: foundation — V1
 
-Status: DRAFT (awaiting approval)
+Status: APPROVED 2026-11-27
 Module id: `foundation` (see [capability-map.md](capability-map.md))
 
 ## Objective

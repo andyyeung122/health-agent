@@ -1,0 +1,20 @@
+# .NET
+bin/
+obj/
+TestResults/
+.vs/
+*.user
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+
+# Secrets and local env
+.env
+.env*.local
+
+# Editors / OS
+.idea/
+.DS_Store
+Thumbs.db
