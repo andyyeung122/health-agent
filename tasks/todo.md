@@ -29,7 +29,7 @@ inherits the same build rules and git handles line endings and ignores consisten
 
 ---
 
-### - [ ] T1: ApplicationServer project with `/health`
+### - [x] T1: ApplicationServer project with `/health`
 
 **Description:** Create the Web API project with controllers enabled and a health endpoint,
 plus the integration test project using `WebApplicationFactory`.
@@ -37,10 +37,10 @@ plus the integration test project using `WebApplicationFactory`.
 **Acceptance criteria:**
 - [ ] `ApplicationServer/` web project (controllers) runs on `http://localhost:5200`; `GET /health` returns `200 Healthy`.
 - [ ] `tests/ApplicationServer.IntegrationTests/` (xUnit v3, `Microsoft.AspNetCore.Mvc.Testing`) has a passing health test.
-- [ ] Both projects are in the solution. `Program` is reachable by the test project (`public partial class Program`).
+- [ ] Both projects are in the solution. `Program` is reachable by the test project (.NET 10 generates `public partial class Program`; no manual declaration).
 
 **Verification:**
-- [ ] `dotnet test HealthAgent.slnx` passes 1 test
+- [ ] `dotnet test --solution HealthAgent.slnx` passes 1 test
 - [ ] `dotnet run --project ApplicationServer`, then `curl http://localhost:5200/health` → `Healthy`
 
 **Dependencies:** T0
@@ -62,7 +62,7 @@ fixture that applies migrations. **Highest-risk task: needs Docker.**
 - [ ] No connection string in source. Local dev reads `ConnectionStrings:Default` from user-secrets.
 
 **Verification:**
-- [ ] `dotnet test HealthAgent.slnx` passes (Docker running)
+- [ ] `dotnet test --solution HealthAgent.slnx` passes (Docker running)
 - [ ] `docker exec -it health-pg psql -U postgres -d health_agent -c "\d bills"` matches the spec
 - [ ] Read the generated migration: precision and CHECK constraints present
 
@@ -83,7 +83,7 @@ lowercase string enum JSON. Integration-tested against the Testcontainers databa
 - [ ] The controller returns DTOs, never EF entities.
 
 **Verification:**
-- [ ] `dotnet test HealthAgent.slnx` passes
+- [ ] `dotnet test --solution HealthAgent.slnx` passes
 - [ ] `curl http://localhost:5200/bills` shows 4 bills
 
 **Dependencies:** T2
@@ -93,7 +93,7 @@ lowercase string enum JSON. Integration-tested against the Testcontainers databa
 ---
 
 ## Checkpoint A: API works on its own
-- [ ] `dotnet test HealthAgent.slnx` all green
+- [ ] `dotnet test --solution HealthAgent.slnx` all green
 - [ ] `curl :5200/bills` and `curl :5200/health` behave as the spec says
 - [ ] Commit
 
@@ -134,7 +134,7 @@ warning. Unit-tested with Moq.
 - [ ] With both services running, `/api/bills` JSON is the same as `/bills` JSON.
 
 **Verification:**
-- [ ] `dotnet test HealthAgent.slnx` passes
+- [ ] `dotnet test --solution HealthAgent.slnx` passes
 - [ ] `curl :5100/api/bills`; then stop ApplicationServer and curl again → 502
 
 **Dependencies:** T4 (and T3 for the manual check)

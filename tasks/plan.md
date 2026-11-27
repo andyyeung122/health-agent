@@ -42,7 +42,7 @@ point is to learn each layer.
 
 ### Phase 1: ApplicationServer (Web API)
 - [x] T0: Repo scaffolding (solution, build props, gitignore, gitattributes)
-- [ ] T1: ApplicationServer project with `/health` and its integration test project
+- [x] T1: ApplicationServer project with `/health` and its integration test project
 - [ ] T2: `bills` table, seed data and constraints, tested against real Postgres
 - [ ] T3: `GET /bills` endpoint, tested
 

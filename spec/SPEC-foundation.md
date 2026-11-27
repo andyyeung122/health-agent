@@ -42,7 +42,7 @@ static-vs-dynamic rendering difference in Next.js.
 | BFF (`WebServer`) | ASP.NET Core on .NET 10, controllers, typed `HttpClient` to the API |
 | API (`ApplicationServer`) | ASP.NET Core on .NET 10, controllers, EF Core + `Npgsql.EntityFrameworkCore.PostgreSQL` |
 | DB | PostgreSQL 18 in Docker; snake_case names via `EFCore.NamingConventions` |
-| .NET tests | xUnit v3, Moq (>= 4.20.2), `Microsoft.AspNetCore.Mvc.Testing`, `Testcontainers.PostgreSql` |
+| .NET tests | xUnit v3 on Microsoft Testing Platform (opted in via `global.json`), Moq (>= 4.20.2), `Microsoft.AspNetCore.Mvc.Testing`, `Testcontainers.PostgreSql` |
 | Web tests | Vitest + React Testing Library + jsdom |
 
 ## Commands
@@ -61,7 +61,7 @@ npm run dev --prefix web                       # http://localhost:3000
 
 # build, test, lint
 dotnet build HealthAgent.slnx
-dotnet test HealthAgent.slnx                    # integration tests need Docker running
+dotnet test --solution HealthAgent.slnx                    # integration tests need Docker running
 npm run lint --prefix web
 npm test --prefix web
 npm run build --prefix web
@@ -196,7 +196,7 @@ each behavior listed above gets a test.
 ## Success Criteria
 
 1. `dotnet build HealthAgent.slnx` and `npm run build --prefix web` both succeed. .NET projects build with `TreatWarningsAsErrors` on.
-2. `dotnet test HealthAgent.slnx` passes all .NET tests with Docker running. `npm test --prefix web` passes.
+2. `dotnet test --solution HealthAgent.slnx` passes all .NET tests with Docker running. `npm test --prefix web` passes.
 3. With all three services running, `/` shows the 4 seeded bills: newest first, savings formatted as USD (or `—`), and each row's progress matching its status. View-source contains the provider names (proves SSR).
 4. `UPDATE bills SET status = 'resolved', saved_amount = 500 WHERE id = 1;` in Postgres shows on the next refresh with no restart (proves a per-request read).
 5. `/about` shows the 4 steps. The `npm run build` output marks `/about` as static and `/` as dynamic.
