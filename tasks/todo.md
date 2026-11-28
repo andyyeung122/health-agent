@@ -195,7 +195,7 @@ label, and it does not rely on colour alone.
 
 ---
 
-### - [ ] T8: Dashboard page wired to the BFF
+### - [x] T8: Dashboard page wired to the BFF
 
 **Description:** `lib/bff.ts` is a server-only fetch of `${BFF_URL}/api/bills` that throws on
 a non-OK response. `app/page.tsx` renders `BillTable` per request. `app/error.tsx` shows a
@@ -217,7 +217,7 @@ friendly message when the BFF fails. `.env.example` documents `BFF_URL`.
 ---
 
 ## Checkpoint C: Foundation complete
-- [ ] All 8 spec success criteria pass
-- [ ] `dotnet test` and `npm test` green; both builds clean
-- [ ] Commit; mark `SPEC-foundation.md` as implemented
+- [x] All 8 spec success criteria pass
+- [x] `dotnet test` and `npm test` green; both builds clean
+- [x] Commit; mark `SPEC-foundation.md` as implemented
 - [ ] Review with you before starting the `delivery` spec

@@ -1,6 +1,6 @@
 # Spec: foundation — V1
 
-Status: APPROVED 2026-11-27
+Status: IMPLEMENTED 2026-11-28 (all 8 success criteria verified)
 Module id: `foundation` (see [capability-map.md](capability-map.md))
 
 ## Objective
@@ -212,7 +212,7 @@ each behavior listed above gets a test.
 2. `dotnet test --solution` passes for both .NET solutions (WebAPI with Docker running, and the BFF). `npm test --prefix web` passes.
 3. With all three services running, `/` shows the 4 seeded bills: newest first, savings formatted as USD (or `—`), and each row's progress matching its status. View-source contains the provider names (proves SSR).
 4. `UPDATE bills SET status = 'resolved', saved_amount = 500 WHERE id = 1;` in Postgres shows on the next refresh with no restart (proves a per-request read).
-5. `/about` shows the 4 steps. The `npm run build` output marks `/about` as static and `/` as dynamic.
+5. `/about` shows the 4 steps. The `npm run build --prefix web` output marks `/about` as static (○) and `/` as partial prerender (◐: a static shell with the heading, bills streamed in per request). Amended: Next.js 16 with Cache Components reports per-request pages this way instead of "dynamic".
 6. Stopping the API makes `/` show the `error.tsx` message instead of a crash, and the BFF logs a 502. `/about` still works.
 7. `curl http://localhost:5200/health` and `curl http://localhost:5100/health` return `Healthy`.
 8. The browser network tab shows no requests to `:5100` or `:5200`; only the Next.js server calls the BFF.
