@@ -65,7 +65,7 @@ point is to learn each layer.
 
 ### Checkpoint C: Foundation complete
 - [x] All 8 success criteria in the spec pass
-- [ ] Review with you before starting `delivery`
+- [x] Review with you before starting `delivery`
 
 ## Risks and Mitigations
 

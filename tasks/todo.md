@@ -220,4 +220,4 @@ friendly message when the BFF fails. `.env.example` documents `BFF_URL`.
 - [x] All 8 spec success criteria pass
 - [x] `dotnet test` and `npm test` green; both builds clean
 - [x] Commit; mark `SPEC-foundation.md` as implemented
-- [ ] Review with you before starting the `delivery` spec
+- [x] Review with you before starting the `delivery` spec
