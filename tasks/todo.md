@@ -152,7 +152,7 @@ warning. Unit-tested with Moq.
 
 ## Phase 3: Next.js
 
-### - [ ] T6: Next.js app and the static `/about` page
+### - [x] T6: Next.js app and the static `/about` page
 
 **Description:** Scaffold `web/` with create-next-app (TypeScript, Tailwind, ESLint, App
 Router, npm). Add a simple nav in the layout (Dashboard, About) and the static `/about`

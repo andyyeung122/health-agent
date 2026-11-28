@@ -59,7 +59,7 @@ point is to learn each layer.
 - [x] `curl :5100/api/bills` returns the same JSON as `:5200/bills`; stopping the API gives 502
 
 ### Phase 3: Next.js
-- [ ] T6: Next.js app with layout nav and the static `/about` page
+- [x] T6: Next.js app with layout nav and the static `/about` page
 - [ ] T7: `BillTable` component and Vitest setup
 - [ ] T8: Dashboard page wired to the BFF, plus the error page
 
