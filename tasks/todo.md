@@ -72,7 +72,7 @@ fixture that applies migrations. **Highest-risk task: needs Docker.**
 
 ---
 
-### - [ ] T3: `GET /bills` endpoint
+### - [x] T3: `GET /bills` endpoint
 
 **Description:** A controller returning `BillDto` records, newest `serviceDate` first, with
 lowercase string enum JSON. Integration-tested against the Testcontainers database.

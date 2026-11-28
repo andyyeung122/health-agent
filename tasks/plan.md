@@ -46,7 +46,7 @@ point is to learn each layer.
 - [x] T0: Repo scaffolding (solution, build props, gitignore, gitattributes)
 - [x] T1: ApplicationServer project with `/health` and its integration test project
 - [x] T2: `bills` table, seed data and constraints, tested against real Postgres
-- [ ] T3: `GET /bills` endpoint, tested
+- [x] T3: `GET /bills` endpoint, tested
 
 ### Checkpoint A: API works on its own
 - [ ] `dotnet test` green; `curl :5200/bills` returns 4 bills, newest first
