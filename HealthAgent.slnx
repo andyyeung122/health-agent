@@ -1,6 +1,6 @@
 <Solution>
   <Folder Name="/ApplicationServer/">
-    <Project Path="ApplicationServer/ApplicationServer/ApplicationServer.csproj" />
-    <Project Path="ApplicationServer/ApplicationServer.IntegrationTests/ApplicationServer.IntegrationTests.csproj" />
+    <Project Path="ApplicationServer/WebAPI/WebAPI.csproj" />
+    <Project Path="ApplicationServer/WebAPI.IntegrationTests/WebAPI.IntegrationTests.csproj" />
   </Folder>
 </Solution>

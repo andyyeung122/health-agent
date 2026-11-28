@@ -51,11 +51,11 @@ static-vs-dynamic rendering difference in Next.js.
 # one-time setup
 docker run --name health-pg -e POSTGRES_PASSWORD=postgres -p 5432:5432 -d postgres:18
 dotnet tool install --global dotnet-ef
-dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5432;Database=health_agent;Username=postgres;Password=postgres" --project ApplicationServer/ApplicationServer
-dotnet ef database update --project ApplicationServer/ApplicationServer
+dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5432;Database=health_agent;Username=postgres;Password=postgres" --project ApplicationServer/WebAPI
+dotnet ef database update --project ApplicationServer/WebAPI
 
 # dev: three terminals
-dotnet run --project ApplicationServer/ApplicationServer         # http://localhost:5200
+dotnet run --project ApplicationServer/WebAPI         # http://localhost:5200
 dotnet run --project WebServer/WebServer                 # http://localhost:5100
 npm run dev --prefix web                       # http://localhost:3000
 
@@ -67,7 +67,7 @@ npm test --prefix web
 npm run build --prefix web
 
 # new migration
-dotnet ef migrations add <Name> --project ApplicationServer/ApplicationServer --output-dir Data/Migrations
+dotnet ef migrations add <Name> --project ApplicationServer/WebAPI --output-dir Data/Migrations
 ```
 
 ## Project Structure
@@ -78,13 +78,13 @@ global.json                     → opts `dotnet test` into Microsoft Testing Pl
 Directory.Build.props           → repo-wide: Nullable, ImplicitUsings, TreatWarningsAsErrors
 ApplicationServer/              → everything for the Web API
   Directory.Build.props         → TargetFramework for this server + its tests (upgrade here)
-  ApplicationServer/            → the Web API project. Owns the database; only service
-                                  with a connection string.
+  WebAPI/                       → the Web API project (WebAPI.csproj). Owns the database;
+                                  only service with a connection string.
     Controllers/BillsController.cs
     Data/AppDbContext.cs
     Data/Migrations/
     Models/Bill.cs              → entity + BillStatus enum
-  ApplicationServer.IntegrationTests/  → WebApplicationFactory + Testcontainers Postgres
+  WebAPI.IntegrationTests/      → WebApplicationFactory + Testcontainers Postgres
 WebServer/                      → everything for the BFF
   Directory.Build.props         → TargetFramework for this server + its tests (upgrade here)
   WebServer/                    → the .NET web app / BFF project. The only backend the
@@ -106,7 +106,7 @@ and its tests). A server's `Directory.Build.props` sets its .NET version and imp
 root one, so each server and its tests upgrade together, independently of the other server.
 Inside the app project, use folders, not extra Domain/Infrastructure projects, until a
 module spec gives a real reason to split.
-Namespaces follow the folder names (`ApplicationServer.Controllers`, `WebServer.Controllers`).
+Namespaces follow the folder names (`WebAPI.Controllers`, `WebServer.Controllers`).
 
 Configuration:
 - API: `ConnectionStrings:Default` (user-secrets locally, Key Vault in `cloud`)

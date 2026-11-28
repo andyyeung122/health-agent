@@ -36,7 +36,7 @@ same pipeline, so you practise DevOps with every module instead of once at the e
   against real PostgreSQL via `Testcontainers.PostgreSql` (needs Docker).
 - API endpoints get integration tests via `WebApplicationFactory`.
 - Test project layout: tests live next to the project they test, inside its server folder:
-  `<Server>/<Server>.UnitTests`, `<Server>/<Server>.IntegrationTests`
+  `<Server>/<Project>.UnitTests`, `<Server>/<Project>.IntegrationTests`
   (servers are `WebServer` = BFF and `ApplicationServer` = Web API).
 - Each server folder sets its own .NET version in `<Server>/Directory.Build.props`.
 

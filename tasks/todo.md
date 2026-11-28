@@ -35,16 +35,16 @@ inherits the same build rules and git handles line endings and ignores consisten
 plus the integration test project using `WebApplicationFactory`.
 
 **Acceptance criteria:**
-- [ ] `ApplicationServer/ApplicationServer/` web project (controllers) runs on `http://localhost:5200`; `GET /health` returns `200 Healthy`.
-- [ ] `ApplicationServer/ApplicationServer.IntegrationTests/` (xUnit v3, `Microsoft.AspNetCore.Mvc.Testing`) has a passing health test.
+- [ ] `ApplicationServer/WebAPI/` web project (controllers) runs on `http://localhost:5200`; `GET /health` returns `200 Healthy`.
+- [ ] `ApplicationServer/WebAPI.IntegrationTests/` (xUnit v3, `Microsoft.AspNetCore.Mvc.Testing`) has a passing health test.
 - [ ] Both projects are in the solution. `Program` is reachable by the test project (.NET 10 generates `public partial class Program`; no manual declaration).
 
 **Verification:**
 - [ ] `dotnet test --solution HealthAgent.slnx` passes 1 test
-- [ ] `dotnet run --project ApplicationServer/ApplicationServer`, then `curl http://localhost:5200/health` → `Healthy`
+- [ ] `dotnet run --project ApplicationServer/WebAPI`, then `curl http://localhost:5200/health` → `Healthy`
 
 **Dependencies:** T0
-**Files:** `ApplicationServer/ApplicationServer/ApplicationServer.csproj`, `ApplicationServer/ApplicationServer/Program.cs`, `ApplicationServer/ApplicationServer/Properties/launchSettings.json`, `ApplicationServer/ApplicationServer.IntegrationTests/ApplicationServer.IntegrationTests.csproj`, `ApplicationServer/ApplicationServer.IntegrationTests/HealthTests.cs`
+**Files:** `ApplicationServer/WebAPI/WebAPI.csproj`, `ApplicationServer/WebAPI/Program.cs`, `ApplicationServer/WebAPI/Properties/launchSettings.json`, `ApplicationServer/WebAPI.IntegrationTests/WebAPI.IntegrationTests.csproj`, `ApplicationServer/WebAPI.IntegrationTests/HealthTests.cs`
 **Scope:** M
 
 ---
@@ -67,7 +67,7 @@ fixture that applies migrations. **Highest-risk task: needs Docker.**
 - [ ] Read the generated migration: precision and CHECK constraints present
 
 **Dependencies:** T1
-**Files:** `ApplicationServer/ApplicationServer/Models/Bill.cs`, `ApplicationServer/ApplicationServer/Data/AppDbContext.cs`, `ApplicationServer/ApplicationServer/Program.cs`, `ApplicationServer/ApplicationServer/Data/Migrations/*` (generated), `ApplicationServer/ApplicationServer.IntegrationTests/PostgresFixture.cs`, `ApplicationServer/ApplicationServer.IntegrationTests/BillConstraintTests.cs`
+**Files:** `ApplicationServer/WebAPI/Models/Bill.cs`, `ApplicationServer/WebAPI/Data/AppDbContext.cs`, `ApplicationServer/WebAPI/Program.cs`, `ApplicationServer/WebAPI/Data/Migrations/*` (generated), `ApplicationServer/WebAPI.IntegrationTests/PostgresFixture.cs`, `ApplicationServer/WebAPI.IntegrationTests/BillConstraintTests.cs`
 **Scope:** M (migration files are generated, not hand-written)
 
 ---
@@ -87,7 +87,7 @@ lowercase string enum JSON. Integration-tested against the Testcontainers databa
 - [ ] `curl http://localhost:5200/bills` shows 4 bills
 
 **Dependencies:** T2
-**Files:** `ApplicationServer/ApplicationServer/Controllers/BillsController.cs`, `ApplicationServer/ApplicationServer/Program.cs` (JSON options), `ApplicationServer/ApplicationServer.IntegrationTests/BillsEndpointTests.cs`
+**Files:** `ApplicationServer/WebAPI/Controllers/BillsController.cs`, `ApplicationServer/WebAPI/Program.cs` (JSON options), `ApplicationServer/WebAPI.IntegrationTests/BillsEndpointTests.cs`
 **Scope:** S
 
 ---
