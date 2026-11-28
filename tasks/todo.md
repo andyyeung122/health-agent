@@ -113,11 +113,11 @@ BFF has its own `BillDto` record.
 - [ ] No EF Core or Npgsql reference in this project.
 
 **Verification:**
-- [ ] `dotnet build WebServer/<Name>/<Name>.slnx` clean
+- [ ] `dotnet build WebServer/HealthPortal/HealthPortal.slnx` clean
 - [ ] `curl http://localhost:5100/health` → `Healthy`
 
 **Dependencies:** T0 (the contract comes from the spec; the running API isn't needed yet)
-**Files** (same shape as `ApplicationServer/WebAPI/`; `<Name>` chosen before T4): `WebServer/<Name>/<Name>.slnx`, `WebServer/<Name>/Directory.Build.props`, `WebServer/<Name>/<Name>/<Name>.csproj`, `.../Program.cs`, `.../Properties/launchSettings.json`, `.../appsettings.Development.json`, `.../ApiClient.cs`
+**Files** (same shape as `ApplicationServer/WebAPI/`): `WebServer/HealthPortal/HealthPortal.slnx`, `WebServer/HealthPortal/Directory.Build.props`, `WebServer/HealthPortal/HealthPortal/HealthPortal.csproj`, `.../Program.cs`, `.../Properties/launchSettings.json`, `.../appsettings.Development.json`, `.../ApiClient.cs`
 **Scope:** M
 
 ---
@@ -134,11 +134,11 @@ warning. Unit-tested with Moq.
 - [ ] With both services running, `/api/bills` JSON is the same as `/bills` JSON.
 
 **Verification:**
-- [ ] `dotnet test --solution WebServer/<Name>/<Name>.slnx` passes
+- [ ] `dotnet test --solution WebServer/HealthPortal/HealthPortal.slnx` passes
 - [ ] `curl :5100/api/bills`; then stop ApplicationServer and curl again → 502
 
 **Dependencies:** T4 (and T3 for the manual check)
-**Files:** `WebServer/<Name>/<Name>/Controllers/BillsController.cs`, `WebServer/<Name>/<Name>.UnitTests/<Name>.UnitTests.csproj`, `WebServer/<Name>/<Name>.UnitTests/BillsControllerTests.cs`
+**Files:** `WebServer/HealthPortal/HealthPortal/Controllers/BillsController.cs`, `WebServer/HealthPortal/HealthPortal.UnitTests/HealthPortal.UnitTests.csproj`, `WebServer/HealthPortal/HealthPortal.UnitTests/BillsControllerTests.cs`
 **Scope:** S
 
 ---

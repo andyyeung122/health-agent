@@ -37,7 +37,7 @@ same pipeline, so you practise DevOps with every module instead of once at the e
 - API endpoints get integration tests via `WebApplicationFactory`.
 - Layout: each .NET app is one folder holding its solution, its app project and its tests:
   `<Server>/<App>/<App>.slnx`, `<App>/`, `<App>.UnitTests/`, `<App>.IntegrationTests/`
-  (e.g. `ApplicationServer/WebAPI/`). Servers are `ApplicationServer` = Web API and `WebServer` = BFF.
+  (`ApplicationServer/WebAPI/` = Web API, `WebServer/HealthPortal/` = BFF).
 - Each app folder sets its own .NET version in `<Server>/<App>/Directory.Build.props`.
 
 ## Deferred (not in any module)

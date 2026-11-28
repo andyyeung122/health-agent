@@ -56,20 +56,20 @@ dotnet ef database update --project ApplicationServer/WebAPI/WebAPI
 
 # dev: three terminals
 dotnet run --project ApplicationServer/WebAPI/WebAPI     # http://localhost:5200
-dotnet run --project WebServer/<Name>/<Name>             # http://localhost:5100
+dotnet run --project WebServer/HealthPortal/HealthPortal # http://localhost:5100
 npm run dev --prefix web                                 # http://localhost:3000
 
 # build, test, lint (one solution per .NET app)
 dotnet build ApplicationServer/WebAPI/WebAPI.slnx
 dotnet test --solution ApplicationServer/WebAPI/WebAPI.slnx   # integration tests need Docker running
-dotnet build WebServer/<Name>/<Name>.slnx
-dotnet test --solution WebServer/<Name>/<Name>.slnx
+dotnet build WebServer/HealthPortal/HealthPortal.slnx
+dotnet test --solution WebServer/HealthPortal/HealthPortal.slnx
 npm run lint --prefix web
 npm test --prefix web
 npm run build --prefix web
 
 # new migration
-dotnet ef migrations add <Name> --project ApplicationServer/WebAPI/WebAPI --output-dir Data/Migrations
+dotnet ef migrations add <MigrationName> --project ApplicationServer/WebAPI/WebAPI --output-dir Data/Migrations
 ```
 
 ## Project Structure
@@ -89,14 +89,14 @@ ApplicationServer/
       Models/Bill.cs            → entity + BillStatus enum
     WebAPI.IntegrationTests/    → WebApplicationFactory + Testcontainers Postgres
 WebServer/
-  <Name>/                       → everything for the BFF, same shape (name chosen before T4)
-    <Name>.slnx
+  HealthPortal/                 → everything for the BFF, same shape as WebAPI
+    HealthPortal.slnx
     Directory.Build.props
-    <Name>/                     → the .NET web app / BFF project. The only backend the
+    HealthPortal/               → the .NET web app / BFF project. The only backend the
                                   frontend calls. No database.
       Controllers/BillsController.cs → GET /api/bills
       ApiClient.cs              → IApiClient + typed HttpClient implementation
-    <Name>.UnitTests/           → Moq'd IApiClient
+    HealthPortal.UnitTests/     → Moq'd IApiClient
 web/                            → Next.js app (create-next-app output)
   app/page.tsx                  → dashboard: async server component, fetches the BFF per request
   app/about/page.tsx            → static "How it works" page
