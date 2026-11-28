@@ -49,7 +49,7 @@ plus the integration test project using `WebApplicationFactory`.
 
 ---
 
-### - [ ] T2: `bills` table, seed data and constraints
+### - [x] T2: `bills` table, seed data and constraints
 
 **Description:** Add EF Core with Npgsql and snake_case naming, the `Bill` entity and the
 `BillStatus` enum (stored as lowercase text), CHECK constraints, and 4 fictional seeded
