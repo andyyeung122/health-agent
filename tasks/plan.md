@@ -33,8 +33,9 @@ point is to learn each layer.
   (`uploaded`, ...), with a CHECK constraint. JSON uses the same lowercase strings
   (`JsonStringEnumConverter` with camelCase policy).
 - **Fixed dev ports** in each `launchSettings.json`: ApplicationServer 5200, WebServer 5100.
-- **Repo-wide .NET settings** in `Directory.Build.props`: `net10.0`, `Nullable`,
-  `ImplicitUsings`, `TreatWarningsAsErrors`.
+- **.NET settings:** the root `Directory.Build.props` sets `Nullable`, `ImplicitUsings` and
+  `TreatWarningsAsErrors`. Each server's own `Directory.Build.props` sets `TargetFramework`
+  and imports the root one, so the two servers can be upgraded separately.
 - **Tests share one Postgres container** per test run through an xUnit fixture, so the
   container starts once and not once per test.
 

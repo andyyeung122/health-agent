@@ -15,7 +15,7 @@ is clean, and the work is committed.
 inherits the same build rules and git handles line endings and ignores consistently.
 
 **Acceptance criteria:**
-- [ ] `HealthAgent.slnx` exists. `Directory.Build.props` sets `net10.0`, `Nullable`, `ImplicitUsings`, `TreatWarningsAsErrors`.
+- [ ] `HealthAgent.slnx` exists. Root `Directory.Build.props` sets `Nullable`, `ImplicitUsings`, `TreatWarningsAsErrors`. (Amended: `net10.0` moved to each server's own `Directory.Build.props`.)
 - [ ] `.gitignore` covers .NET (`bin/`, `obj/`), Node (`node_modules/`, `.next/`) and secrets (`.env*.local`). `.gitattributes` normalizes line endings (`* text=auto`).
 - [ ] Prerequisites confirmed: `dotnet --version` is 10.x, `node --version` is 26.x, `docker info` succeeds.
 
@@ -35,16 +35,16 @@ inherits the same build rules and git handles line endings and ignores consisten
 plus the integration test project using `WebApplicationFactory`.
 
 **Acceptance criteria:**
-- [ ] `ApplicationServer/` web project (controllers) runs on `http://localhost:5200`; `GET /health` returns `200 Healthy`.
-- [ ] `tests/ApplicationServer.IntegrationTests/` (xUnit v3, `Microsoft.AspNetCore.Mvc.Testing`) has a passing health test.
+- [ ] `ApplicationServer/ApplicationServer/` web project (controllers) runs on `http://localhost:5200`; `GET /health` returns `200 Healthy`.
+- [ ] `ApplicationServer/ApplicationServer.IntegrationTests/` (xUnit v3, `Microsoft.AspNetCore.Mvc.Testing`) has a passing health test.
 - [ ] Both projects are in the solution. `Program` is reachable by the test project (.NET 10 generates `public partial class Program`; no manual declaration).
 
 **Verification:**
 - [ ] `dotnet test --solution HealthAgent.slnx` passes 1 test
-- [ ] `dotnet run --project ApplicationServer`, then `curl http://localhost:5200/health` → `Healthy`
+- [ ] `dotnet run --project ApplicationServer/ApplicationServer`, then `curl http://localhost:5200/health` → `Healthy`
 
 **Dependencies:** T0
-**Files:** `ApplicationServer/ApplicationServer.csproj`, `ApplicationServer/Program.cs`, `ApplicationServer/Properties/launchSettings.json`, `tests/ApplicationServer.IntegrationTests/ApplicationServer.IntegrationTests.csproj`, `tests/ApplicationServer.IntegrationTests/HealthTests.cs`
+**Files:** `ApplicationServer/ApplicationServer/ApplicationServer.csproj`, `ApplicationServer/ApplicationServer/Program.cs`, `ApplicationServer/ApplicationServer/Properties/launchSettings.json`, `ApplicationServer/ApplicationServer.IntegrationTests/ApplicationServer.IntegrationTests.csproj`, `ApplicationServer/ApplicationServer.IntegrationTests/HealthTests.cs`
 **Scope:** M
 
 ---
@@ -67,7 +67,7 @@ fixture that applies migrations. **Highest-risk task: needs Docker.**
 - [ ] Read the generated migration: precision and CHECK constraints present
 
 **Dependencies:** T1
-**Files:** `ApplicationServer/Models/Bill.cs`, `ApplicationServer/Data/AppDbContext.cs`, `ApplicationServer/Program.cs`, `ApplicationServer/Data/Migrations/*` (generated), `tests/ApplicationServer.IntegrationTests/PostgresFixture.cs`, `tests/ApplicationServer.IntegrationTests/BillConstraintTests.cs`
+**Files:** `ApplicationServer/ApplicationServer/Models/Bill.cs`, `ApplicationServer/ApplicationServer/Data/AppDbContext.cs`, `ApplicationServer/ApplicationServer/Program.cs`, `ApplicationServer/ApplicationServer/Data/Migrations/*` (generated), `ApplicationServer/ApplicationServer.IntegrationTests/PostgresFixture.cs`, `ApplicationServer/ApplicationServer.IntegrationTests/BillConstraintTests.cs`
 **Scope:** M (migration files are generated, not hand-written)
 
 ---
@@ -87,7 +87,7 @@ lowercase string enum JSON. Integration-tested against the Testcontainers databa
 - [ ] `curl http://localhost:5200/bills` shows 4 bills
 
 **Dependencies:** T2
-**Files:** `ApplicationServer/Controllers/BillsController.cs`, `ApplicationServer/Program.cs` (JSON options), `tests/ApplicationServer.IntegrationTests/BillsEndpointTests.cs`
+**Files:** `ApplicationServer/ApplicationServer/Controllers/BillsController.cs`, `ApplicationServer/ApplicationServer/Program.cs` (JSON options), `ApplicationServer/ApplicationServer.IntegrationTests/BillsEndpointTests.cs`
 **Scope:** S
 
 ---
@@ -117,7 +117,7 @@ BFF has its own `BillDto` record.
 - [ ] `curl http://localhost:5100/health` → `Healthy`
 
 **Dependencies:** T0 (the contract comes from the spec; the running API isn't needed yet)
-**Files:** `WebServer/WebServer.csproj`, `WebServer/Program.cs`, `WebServer/Properties/launchSettings.json`, `WebServer/appsettings.Development.json`, `WebServer/ApiClient.cs`
+**Files:** `WebServer/Directory.Build.props` (net10.0 + import root), `WebServer/WebServer/WebServer.csproj`, `WebServer/WebServer/Program.cs`, `WebServer/WebServer/Properties/launchSettings.json`, `WebServer/WebServer/appsettings.Development.json`, `WebServer/WebServer/ApiClient.cs`
 **Scope:** M
 
 ---
@@ -138,7 +138,7 @@ warning. Unit-tested with Moq.
 - [ ] `curl :5100/api/bills`; then stop ApplicationServer and curl again → 502
 
 **Dependencies:** T4 (and T3 for the manual check)
-**Files:** `WebServer/Controllers/BillsController.cs`, `tests/WebServer.UnitTests/WebServer.UnitTests.csproj`, `tests/WebServer.UnitTests/BillsControllerTests.cs`
+**Files:** `WebServer/WebServer/Controllers/BillsController.cs`, `WebServer/WebServer.UnitTests/WebServer.UnitTests.csproj`, `WebServer/WebServer.UnitTests/BillsControllerTests.cs`
 **Scope:** S
 
 ---

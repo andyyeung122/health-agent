@@ -11,7 +11,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\ApplicationServer\ApplicationServer.csproj" />
+    <ProjectReference Include="..\ApplicationServer\ApplicationServer.csproj" />
   </ItemGroup>
 
   <ItemGroup>

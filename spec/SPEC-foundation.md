@@ -51,12 +51,12 @@ static-vs-dynamic rendering difference in Next.js.
 # one-time setup
 docker run --name health-pg -e POSTGRES_PASSWORD=postgres -p 5432:5432 -d postgres:18
 dotnet tool install --global dotnet-ef
-dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5432;Database=health_agent;Username=postgres;Password=postgres" --project ApplicationServer
-dotnet ef database update --project ApplicationServer
+dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5432;Database=health_agent;Username=postgres;Password=postgres" --project ApplicationServer/ApplicationServer
+dotnet ef database update --project ApplicationServer/ApplicationServer
 
 # dev: three terminals
-dotnet run --project ApplicationServer         # http://localhost:5200
-dotnet run --project WebServer                 # http://localhost:5100
+dotnet run --project ApplicationServer/ApplicationServer         # http://localhost:5200
+dotnet run --project WebServer/WebServer                 # http://localhost:5100
 npm run dev --prefix web                       # http://localhost:3000
 
 # build, test, lint
@@ -67,26 +67,31 @@ npm test --prefix web
 npm run build --prefix web
 
 # new migration
-dotnet ef migrations add <Name> --project ApplicationServer --output-dir Data/Migrations
+dotnet ef migrations add <Name> --project ApplicationServer/ApplicationServer --output-dir Data/Migrations
 ```
 
 ## Project Structure
 
 ```
 HealthAgent.slnx
-ApplicationServer/              → the Web API (ApplicationServer.csproj). Owns the database;
-                                  only service with a connection string.
-  Controllers/BillsController.cs
-  Data/AppDbContext.cs
-  Data/Migrations/
-  Models/Bill.cs                → entity + BillStatus enum
-WebServer/                      → the .NET web app / BFF (WebServer.csproj). The only backend
-                                  the frontend calls. No database.
-  Controllers/BillsController.cs → GET /api/bills
-  ApiClient.cs                  → IApiClient + typed HttpClient implementation
-tests/
+global.json                     → opts `dotnet test` into Microsoft Testing Platform
+Directory.Build.props           → repo-wide: Nullable, ImplicitUsings, TreatWarningsAsErrors
+ApplicationServer/              → everything for the Web API
+  Directory.Build.props         → TargetFramework for this server + its tests (upgrade here)
+  ApplicationServer/            → the Web API project. Owns the database; only service
+                                  with a connection string.
+    Controllers/BillsController.cs
+    Data/AppDbContext.cs
+    Data/Migrations/
+    Models/Bill.cs              → entity + BillStatus enum
   ApplicationServer.IntegrationTests/  → WebApplicationFactory + Testcontainers Postgres
-  WebServer.UnitTests/                 → Moq'd IApiClient
+WebServer/                      → everything for the BFF
+  Directory.Build.props         → TargetFramework for this server + its tests (upgrade here)
+  WebServer/                    → the .NET web app / BFF project. The only backend the
+                                  frontend calls. No database.
+    Controllers/BillsController.cs → GET /api/bills
+    ApiClient.cs                → IApiClient + typed HttpClient implementation
+  WebServer.UnitTests/          → Moq'd IApiClient
 web/                            → Next.js app (create-next-app output)
   app/page.tsx                  → dashboard: async server component, fetches the BFF per request
   app/about/page.tsx            → static "How it works" page
@@ -96,8 +101,11 @@ web/                            → Next.js app (create-next-app output)
 spec/
 ```
 
-Each deployable app is one project in its own top-level folder. Use folders inside it, not
-extra Domain/Infrastructure projects, until a module spec gives a real reason to split.
+Each server is a top-level folder holding its projects, each in its own subfolder (the app
+and its tests). A server's `Directory.Build.props` sets its .NET version and imports the
+root one, so each server and its tests upgrade together, independently of the other server.
+Inside the app project, use folders, not extra Domain/Infrastructure projects, until a
+module spec gives a real reason to split.
 Namespaces follow the folder names (`ApplicationServer.Controllers`, `WebServer.Controllers`).
 
 Configuration:
@@ -219,8 +227,9 @@ each behavior listed above gets a test.
 ## Decisions (resolved 2026-11-27)
 
 1. Both .NET projects use controllers.
-2. Top-level folders `WebServer/` (BFF) and `ApplicationServer/` (Web API), one project each. Next.js stays in `web/`.
+2. Top-level folders `WebServer/` (BFF) and `ApplicationServer/` (Web API). Each project inside them gets its own subfolder, and its tests live next to it. Next.js stays in `web/`.
 3. The repo is under git; specs are committed before implementation.
+4. The .NET version is set per server (`<Server>/Directory.Build.props`), not repo-wide.
 
 ## Open Questions
 
