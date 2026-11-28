@@ -60,7 +60,7 @@ point is to learn each layer.
 
 ### Phase 3: Next.js
 - [x] T6: Next.js app with layout nav and the static `/about` page
-- [ ] T7: `BillTable` component and Vitest setup
+- [x] T7: `BillTable` component and Vitest setup
 - [ ] T8: Dashboard page wired to the BFF, plus the error page
 
 ### Checkpoint C: Foundation complete

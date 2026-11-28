@@ -173,7 +173,7 @@ page with the 4 "How it works" steps, written in our own words.
 
 ---
 
-### - [ ] T7: `BillTable` component and Vitest
+### - [x] T7: `BillTable` component and Vitest
 
 **Description:** Set up Vitest + React Testing Library + jsdom, the way the current Next.js
 testing guide describes. Build `BillTable`: one row per bill, USD money formatting, `—` for
