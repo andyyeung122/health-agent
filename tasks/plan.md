@@ -52,7 +52,7 @@ point is to learn each layer.
 - [x] `dotnet test` green; `curl :5200/bills` returns 4 bills, newest first
 
 ### Phase 2: WebServer (BFF)
-- [ ] T4: WebServer project with `/health` and the typed `ApiClient`
+- [x] T4: WebServer project with `/health` and the typed `ApiClient`
 - [ ] T5: `GET /api/bills` pass-through and 502 handling, unit tested with Moq
 
 ### Checkpoint B: BFF works

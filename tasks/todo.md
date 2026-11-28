@@ -101,7 +101,7 @@ lowercase string enum JSON. Integration-tested against the Testcontainers databa
 
 ## Phase 2: WebServer (BFF)
 
-### - [ ] T4: WebServer project with `/health` and `ApiClient`
+### - [x] T4: WebServer project with `/health` and `ApiClient`
 
 **Description:** Create the BFF web project (controllers) on port 5100, with `IApiClient`
 and a typed `HttpClient` implementation whose base address comes from `Api:BaseUrl`. The

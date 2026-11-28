@@ -1,0 +1,10 @@
+<Project>
+  <!-- Inherit repo-wide settings (nullable, warnings as errors) from the root props. -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <!-- .NET version for HealthPortal and its tests. Upgrade them together here,
+       independently of the WebAPI app. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+</Project>
