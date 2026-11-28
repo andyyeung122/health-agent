@@ -34,8 +34,9 @@ point is to learn each layer.
   (`JsonStringEnumConverter` with camelCase policy).
 - **Fixed dev ports** in each `launchSettings.json`: ApplicationServer 5200, WebServer 5100.
 - **.NET settings:** the root `Directory.Build.props` sets `Nullable`, `ImplicitUsings` and
-  `TreatWarningsAsErrors`. Each server's own `Directory.Build.props` sets `TargetFramework`
-  and imports the root one, so the two servers can be upgraded separately.
+  `TreatWarningsAsErrors`. Each .NET app folder (e.g. `ApplicationServer/WebAPI/`) holds its own solution, its
+  test project, and a `Directory.Build.props` that sets `TargetFramework` and imports the
+  root one, so the two apps can be upgraded separately. There is no repo-wide solution.
 - **Tests share one Postgres container** per test run through an xUnit fixture, so the
   container starts once and not once per test.
 

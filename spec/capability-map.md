@@ -35,10 +35,10 @@ same pipeline, so you practise DevOps with every module instead of once at the e
 - Do not mock EF Core `DbContext`. Code that talks to the database gets integration tests
   against real PostgreSQL via `Testcontainers.PostgreSql` (needs Docker).
 - API endpoints get integration tests via `WebApplicationFactory`.
-- Test project layout: tests live next to the project they test, inside its server folder:
-  `<Server>/<Project>.UnitTests`, `<Server>/<Project>.IntegrationTests`
-  (servers are `WebServer` = BFF and `ApplicationServer` = Web API).
-- Each server folder sets its own .NET version in `<Server>/Directory.Build.props`.
+- Layout: each .NET app is one folder holding its solution, its app project and its tests:
+  `<Server>/<App>/<App>.slnx`, `<App>/`, `<App>.UnitTests/`, `<App>.IntegrationTests/`
+  (e.g. `ApplicationServer/WebAPI/`). Servers are `ApplicationServer` = Web API and `WebServer` = BFF.
+- Each app folder sets its own .NET version in `<Server>/<App>/Directory.Build.props`.
 
 ## Deferred (not in any module)
 - Azure DevOps Pipelines version of the CI/CD workflow: practise after GitHub Actions works.

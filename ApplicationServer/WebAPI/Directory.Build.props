@@ -2,8 +2,8 @@
   <!-- Inherit repo-wide settings (nullable, warnings as errors) from the root props. -->
   <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
 
-  <!-- .NET version for ApplicationServer and its tests. Upgrade them together here,
-       independently of WebServer. -->
+  <!-- .NET version for WebAPI and its tests. Upgrade them together here,
+       independently of the WebServer app. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>

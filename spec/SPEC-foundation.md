@@ -51,47 +51,52 @@ static-vs-dynamic rendering difference in Next.js.
 # one-time setup
 docker run --name health-pg -e POSTGRES_PASSWORD=postgres -p 5432:5432 -d postgres:18
 dotnet tool install --global dotnet-ef
-dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5432;Database=health_agent;Username=postgres;Password=postgres" --project ApplicationServer/WebAPI
-dotnet ef database update --project ApplicationServer/WebAPI
+dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5432;Database=health_agent;Username=postgres;Password=postgres" --project ApplicationServer/WebAPI/WebAPI
+dotnet ef database update --project ApplicationServer/WebAPI/WebAPI
 
 # dev: three terminals
-dotnet run --project ApplicationServer/WebAPI         # http://localhost:5200
-dotnet run --project WebServer/WebServer                 # http://localhost:5100
-npm run dev --prefix web                       # http://localhost:3000
+dotnet run --project ApplicationServer/WebAPI/WebAPI     # http://localhost:5200
+dotnet run --project WebServer/<Name>/<Name>             # http://localhost:5100
+npm run dev --prefix web                                 # http://localhost:3000
 
-# build, test, lint
-dotnet build HealthAgent.slnx
-dotnet test --solution HealthAgent.slnx                    # integration tests need Docker running
+# build, test, lint (one solution per .NET app)
+dotnet build ApplicationServer/WebAPI/WebAPI.slnx
+dotnet test --solution ApplicationServer/WebAPI/WebAPI.slnx   # integration tests need Docker running
+dotnet build WebServer/<Name>/<Name>.slnx
+dotnet test --solution WebServer/<Name>/<Name>.slnx
 npm run lint --prefix web
 npm test --prefix web
 npm run build --prefix web
 
 # new migration
-dotnet ef migrations add <Name> --project ApplicationServer/WebAPI --output-dir Data/Migrations
+dotnet ef migrations add <Name> --project ApplicationServer/WebAPI/WebAPI --output-dir Data/Migrations
 ```
 
 ## Project Structure
 
 ```
-HealthAgent.slnx
 global.json                     → opts `dotnet test` into Microsoft Testing Platform
 Directory.Build.props           → repo-wide: Nullable, ImplicitUsings, TreatWarningsAsErrors
-ApplicationServer/              → everything for the Web API
-  Directory.Build.props         → TargetFramework for this server + its tests (upgrade here)
-  WebAPI/                       → the Web API project (WebAPI.csproj). Owns the database;
-                                  only service with a connection string.
-    Controllers/BillsController.cs
-    Data/AppDbContext.cs
-    Data/Migrations/
-    Models/Bill.cs              → entity + BillStatus enum
-  WebAPI.IntegrationTests/      → WebApplicationFactory + Testcontainers Postgres
-WebServer/                      → everything for the BFF
-  Directory.Build.props         → TargetFramework for this server + its tests (upgrade here)
-  WebServer/                    → the .NET web app / BFF project. The only backend the
+ApplicationServer/
+  WebAPI/                       → everything for the Web API, self-contained
+    WebAPI.slnx                 → solution: the two projects below
+    Directory.Build.props       → TargetFramework for WebAPI + its tests (upgrade here)
+    WebAPI/                     → the Web API project. Owns the database; only service
+                                  with a connection string.
+      Controllers/BillsController.cs
+      Data/AppDbContext.cs
+      Data/Migrations/
+      Models/Bill.cs            → entity + BillStatus enum
+    WebAPI.IntegrationTests/    → WebApplicationFactory + Testcontainers Postgres
+WebServer/
+  <Name>/                       → everything for the BFF, same shape (name chosen before T4)
+    <Name>.slnx
+    Directory.Build.props
+    <Name>/                     → the .NET web app / BFF project. The only backend the
                                   frontend calls. No database.
-    Controllers/BillsController.cs → GET /api/bills
-    ApiClient.cs                → IApiClient + typed HttpClient implementation
-  WebServer.UnitTests/          → Moq'd IApiClient
+      Controllers/BillsController.cs → GET /api/bills
+      ApiClient.cs              → IApiClient + typed HttpClient implementation
+    <Name>.UnitTests/           → Moq'd IApiClient
 web/                            → Next.js app (create-next-app output)
   app/page.tsx                  → dashboard: async server component, fetches the BFF per request
   app/about/page.tsx            → static "How it works" page
@@ -101,12 +106,12 @@ web/                            → Next.js app (create-next-app output)
 spec/
 ```
 
-Each server is a top-level folder holding its projects, each in its own subfolder (the app
-and its tests). A server's `Directory.Build.props` sets its .NET version and imports the
-root one, so each server and its tests upgrade together, independently of the other server.
-Inside the app project, use folders, not extra Domain/Infrastructure projects, until a
-module spec gives a real reason to split.
-Namespaces follow the folder names (`WebAPI.Controllers`, `WebServer.Controllers`).
+Each .NET app gets one folder holding its solution, its app project and its test project,
+like Visual Studio's default layout. The `Directory.Build.props` there sets the app's .NET
+version and imports the root one, so the app and its tests upgrade together, independently
+of the other app. There is no repo-wide solution. Inside the app project, use folders, not
+extra Domain/Infrastructure projects, until a module spec gives a real reason to split.
+Namespaces follow the project names (`WebAPI.Controllers`).
 
 Configuration:
 - API: `ConnectionStrings:Default` (user-secrets locally, Key Vault in `cloud`)
@@ -203,8 +208,8 @@ each behavior listed above gets a test.
 
 ## Success Criteria
 
-1. `dotnet build HealthAgent.slnx` and `npm run build --prefix web` both succeed. .NET projects build with `TreatWarningsAsErrors` on.
-2. `dotnet test --solution HealthAgent.slnx` passes all .NET tests with Docker running. `npm test --prefix web` passes.
+1. `dotnet build` of both .NET solutions and `npm run build --prefix web` all succeed. .NET projects build with `TreatWarningsAsErrors` on.
+2. `dotnet test --solution` passes for both .NET solutions (WebAPI with Docker running, and the BFF). `npm test --prefix web` passes.
 3. With all three services running, `/` shows the 4 seeded bills: newest first, savings formatted as USD (or `—`), and each row's progress matching its status. View-source contains the provider names (proves SSR).
 4. `UPDATE bills SET status = 'resolved', saved_amount = 500 WHERE id = 1;` in Postgres shows on the next refresh with no restart (proves a per-request read).
 5. `/about` shows the 4 steps. The `npm run build` output marks `/about` as static and `/` as dynamic.
@@ -229,7 +234,7 @@ each behavior listed above gets a test.
 1. Both .NET projects use controllers.
 2. Top-level folders `WebServer/` (BFF) and `ApplicationServer/` (Web API). Each project inside them gets its own subfolder, and its tests live next to it. Next.js stays in `web/`.
 3. The repo is under git; specs are committed before implementation.
-4. The .NET version is set per server (`<Server>/Directory.Build.props`), not repo-wide.
+4. Each .NET app is one self-contained folder (`ApplicationServer/WebAPI/`) with its own solution, its own `Directory.Build.props` (.NET version) and its tests. No repo-wide solution.
 
 ## Open Questions
 

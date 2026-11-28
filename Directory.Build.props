@@ -1,7 +1,7 @@
 <Project>
   <!-- Shared by every .NET project in the repo. The .NET version (TargetFramework) is set
-       per server in ApplicationServer/ and WebServer/ Directory.Build.props, so each
-       server can be upgraded on its own. -->
+       per app, in the Directory.Build.props next to each app's solution
+       (e.g. ApplicationServer/WebAPI/), so each app can be upgraded on its own. -->
   <PropertyGroup>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

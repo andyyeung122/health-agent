@@ -2,8 +2,8 @@
 
 Source: [spec/SPEC-foundation.md](../spec/SPEC-foundation.md) · Plan: [tasks/plan.md](plan.md)
 
-Done means: acceptance criteria met, the task's tests pass, `dotnet build HealthAgent.slnx`
-is clean, and the work is committed.
+Done means: acceptance criteria met, the task's tests pass, the affected solution builds clean
+(`dotnet build ApplicationServer/WebAPI/WebAPI.slnx` or the BFF's), and the work is committed.
 
 ---
 
@@ -15,16 +15,16 @@ is clean, and the work is committed.
 inherits the same build rules and git handles line endings and ignores consistently.
 
 **Acceptance criteria:**
-- [ ] `HealthAgent.slnx` exists. Root `Directory.Build.props` sets `Nullable`, `ImplicitUsings`, `TreatWarningsAsErrors`. (Amended: `net10.0` moved to each server's own `Directory.Build.props`.)
+- [ ] Root `Directory.Build.props` sets `Nullable`, `ImplicitUsings`, `TreatWarningsAsErrors`. (Amended: the root `HealthAgent.slnx` was replaced by one solution per app, and `net10.0` moved to each app's own `Directory.Build.props`.)
 - [ ] `.gitignore` covers .NET (`bin/`, `obj/`), Node (`node_modules/`, `.next/`) and secrets (`.env*.local`). `.gitattributes` normalizes line endings (`* text=auto`).
 - [ ] Prerequisites confirmed: `dotnet --version` is 10.x, `node --version` is 26.x, `docker info` succeeds.
 
 **Verification:**
-- [ ] `dotnet build HealthAgent.slnx` succeeds (empty solution)
+- [ ] `dotnet build` of the (then empty) solution succeeds
 - [ ] `git status` shows no `bin/` or `obj/` noise
 
 **Dependencies:** None
-**Files:** `HealthAgent.slnx`, `Directory.Build.props`, `.gitignore`, `.gitattributes`
+**Files:** `Directory.Build.props`, `global.json`, `.gitignore`, `.gitattributes`
 **Scope:** S
 
 ---
@@ -35,16 +35,16 @@ inherits the same build rules and git handles line endings and ignores consisten
 plus the integration test project using `WebApplicationFactory`.
 
 **Acceptance criteria:**
-- [ ] `ApplicationServer/WebAPI/` web project (controllers) runs on `http://localhost:5200`; `GET /health` returns `200 Healthy`.
-- [ ] `ApplicationServer/WebAPI.IntegrationTests/` (xUnit v3, `Microsoft.AspNetCore.Mvc.Testing`) has a passing health test.
+- [ ] `ApplicationServer/WebAPI/WebAPI/` web project (controllers) runs on `http://localhost:5200`; `GET /health` returns `200 Healthy`.
+- [ ] `ApplicationServer/WebAPI/WebAPI.IntegrationTests/` (xUnit v3, `Microsoft.AspNetCore.Mvc.Testing`) has a passing health test.
 - [ ] Both projects are in the solution. `Program` is reachable by the test project (.NET 10 generates `public partial class Program`; no manual declaration).
 
 **Verification:**
-- [ ] `dotnet test --solution HealthAgent.slnx` passes 1 test
-- [ ] `dotnet run --project ApplicationServer/WebAPI`, then `curl http://localhost:5200/health` → `Healthy`
+- [ ] `dotnet test --solution ApplicationServer/WebAPI/WebAPI.slnx` passes 1 test
+- [ ] `dotnet run --project ApplicationServer/WebAPI/WebAPI`, then `curl http://localhost:5200/health` → `Healthy`
 
 **Dependencies:** T0
-**Files:** `ApplicationServer/WebAPI/WebAPI.csproj`, `ApplicationServer/WebAPI/Program.cs`, `ApplicationServer/WebAPI/Properties/launchSettings.json`, `ApplicationServer/WebAPI.IntegrationTests/WebAPI.IntegrationTests.csproj`, `ApplicationServer/WebAPI.IntegrationTests/HealthTests.cs`
+**Files:** `ApplicationServer/WebAPI/WebAPI/WebAPI.csproj`, `ApplicationServer/WebAPI/WebAPI/Program.cs`, `ApplicationServer/WebAPI/WebAPI/Properties/launchSettings.json`, `ApplicationServer/WebAPI/WebAPI.IntegrationTests/WebAPI.IntegrationTests.csproj`, `ApplicationServer/WebAPI/WebAPI.IntegrationTests/HealthTests.cs`
 **Scope:** M
 
 ---
@@ -62,12 +62,12 @@ fixture that applies migrations. **Highest-risk task: needs Docker.**
 - [ ] No connection string in source. Local dev reads `ConnectionStrings:Default` from user-secrets.
 
 **Verification:**
-- [ ] `dotnet test --solution HealthAgent.slnx` passes (Docker running)
+- [ ] `dotnet test --solution ApplicationServer/WebAPI/WebAPI.slnx` passes (Docker running)
 - [ ] `docker exec -it health-pg psql -U postgres -d health_agent -c "\d bills"` matches the spec
 - [ ] Read the generated migration: precision and CHECK constraints present
 
 **Dependencies:** T1
-**Files:** `ApplicationServer/WebAPI/Models/Bill.cs`, `ApplicationServer/WebAPI/Data/AppDbContext.cs`, `ApplicationServer/WebAPI/Program.cs`, `ApplicationServer/WebAPI/Data/Migrations/*` (generated), `ApplicationServer/WebAPI.IntegrationTests/PostgresFixture.cs`, `ApplicationServer/WebAPI.IntegrationTests/BillConstraintTests.cs`
+**Files:** `ApplicationServer/WebAPI/WebAPI/Models/Bill.cs`, `ApplicationServer/WebAPI/WebAPI/Data/AppDbContext.cs`, `ApplicationServer/WebAPI/WebAPI/Program.cs`, `ApplicationServer/WebAPI/WebAPI/Data/Migrations/*` (generated), `ApplicationServer/WebAPI/WebAPI.IntegrationTests/PostgresFixture.cs`, `ApplicationServer/WebAPI/WebAPI.IntegrationTests/BillConstraintTests.cs`
 **Scope:** M (migration files are generated, not hand-written)
 
 ---
@@ -83,17 +83,17 @@ lowercase string enum JSON. Integration-tested against the Testcontainers databa
 - [ ] The controller returns DTOs, never EF entities.
 
 **Verification:**
-- [ ] `dotnet test --solution HealthAgent.slnx` passes
+- [ ] `dotnet test --solution ApplicationServer/WebAPI/WebAPI.slnx` passes
 - [ ] `curl http://localhost:5200/bills` shows 4 bills
 
 **Dependencies:** T2
-**Files:** `ApplicationServer/WebAPI/Controllers/BillsController.cs`, `ApplicationServer/WebAPI/Program.cs` (JSON options), `ApplicationServer/WebAPI.IntegrationTests/BillsEndpointTests.cs`
+**Files:** `ApplicationServer/WebAPI/WebAPI/Controllers/BillsController.cs`, `ApplicationServer/WebAPI/WebAPI/Program.cs` (JSON options), `ApplicationServer/WebAPI/WebAPI.IntegrationTests/BillsEndpointTests.cs`
 **Scope:** S
 
 ---
 
 ## Checkpoint A: API works on its own
-- [ ] `dotnet test --solution HealthAgent.slnx` all green
+- [ ] `dotnet test --solution ApplicationServer/WebAPI/WebAPI.slnx` all green (Checkpoint A covers WebAPI only)
 - [ ] `curl :5200/bills` and `curl :5200/health` behave as the spec says
 - [ ] Commit
 
@@ -113,11 +113,11 @@ BFF has its own `BillDto` record.
 - [ ] No EF Core or Npgsql reference in this project.
 
 **Verification:**
-- [ ] `dotnet build HealthAgent.slnx` clean
+- [ ] `dotnet build WebServer/<Name>/<Name>.slnx` clean
 - [ ] `curl http://localhost:5100/health` → `Healthy`
 
 **Dependencies:** T0 (the contract comes from the spec; the running API isn't needed yet)
-**Files:** `WebServer/Directory.Build.props` (net10.0 + import root), `WebServer/WebServer/WebServer.csproj`, `WebServer/WebServer/Program.cs`, `WebServer/WebServer/Properties/launchSettings.json`, `WebServer/WebServer/appsettings.Development.json`, `WebServer/WebServer/ApiClient.cs`
+**Files** (same shape as `ApplicationServer/WebAPI/`; `<Name>` chosen before T4): `WebServer/<Name>/<Name>.slnx`, `WebServer/<Name>/Directory.Build.props`, `WebServer/<Name>/<Name>/<Name>.csproj`, `.../Program.cs`, `.../Properties/launchSettings.json`, `.../appsettings.Development.json`, `.../ApiClient.cs`
 **Scope:** M
 
 ---
@@ -134,11 +134,11 @@ warning. Unit-tested with Moq.
 - [ ] With both services running, `/api/bills` JSON is the same as `/bills` JSON.
 
 **Verification:**
-- [ ] `dotnet test --solution HealthAgent.slnx` passes
+- [ ] `dotnet test --solution WebServer/<Name>/<Name>.slnx` passes
 - [ ] `curl :5100/api/bills`; then stop ApplicationServer and curl again → 502
 
 **Dependencies:** T4 (and T3 for the manual check)
-**Files:** `WebServer/WebServer/Controllers/BillsController.cs`, `WebServer/WebServer.UnitTests/WebServer.UnitTests.csproj`, `WebServer/WebServer.UnitTests/BillsControllerTests.cs`
+**Files:** `WebServer/<Name>/<Name>/Controllers/BillsController.cs`, `WebServer/<Name>/<Name>.UnitTests/<Name>.UnitTests.csproj`, `WebServer/<Name>/<Name>.UnitTests/BillsControllerTests.cs`
 **Scope:** S
 
 ---
