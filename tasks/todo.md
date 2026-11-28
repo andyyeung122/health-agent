@@ -122,7 +122,7 @@ BFF has its own `BillDto` record.
 
 ---
 
-### - [ ] T5: `GET /api/bills` with 502 handling
+### - [x] T5: `GET /api/bills` with 502 handling
 
 **Description:** `BillsController` in WebServer calls `IApiClient` and returns the bills. When
 the API is unreachable (`HttpRequestException`) it returns `502` ProblemDetails and logs a
@@ -144,9 +144,9 @@ warning. Unit-tested with Moq.
 ---
 
 ## Checkpoint B: BFF works
-- [ ] All .NET tests green
-- [ ] Spec success criteria 6 (502 part) and 7 pass
-- [ ] Commit
+- [x] All .NET tests green
+- [x] Spec success criteria 6 (502 part) and 7 pass
+- [x] Commit
 
 ---
 

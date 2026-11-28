@@ -53,10 +53,10 @@ point is to learn each layer.
 
 ### Phase 2: WebServer (BFF)
 - [x] T4: WebServer project with `/health` and the typed `ApiClient`
-- [ ] T5: `GET /api/bills` pass-through and 502 handling, unit tested with Moq
+- [x] T5: `GET /api/bills` pass-through and 502 handling, unit tested with Moq
 
 ### Checkpoint B: BFF works
-- [ ] `curl :5100/api/bills` returns the same JSON as `:5200/bills`; stopping the API gives 502
+- [x] `curl :5100/api/bills` returns the same JSON as `:5200/bills`; stopping the API gives 502
 
 ### Phase 3: Next.js
 - [ ] T6: Next.js app with layout nav and the static `/about` page
