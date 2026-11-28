@@ -93,9 +93,9 @@ lowercase string enum JSON. Integration-tested against the Testcontainers databa
 ---
 
 ## Checkpoint A: API works on its own
-- [ ] `dotnet test --solution ApplicationServer/WebAPI/WebAPI.slnx` all green (Checkpoint A covers WebAPI only)
-- [ ] `curl :5200/bills` and `curl :5200/health` behave as the spec says
-- [ ] Commit
+- [x] `dotnet test --solution ApplicationServer/WebAPI/WebAPI.slnx` all green (Checkpoint A covers WebAPI only)
+- [x] `curl :5200/bills` and `curl :5200/health` behave as the spec says
+- [x] Commit
 
 ---
 

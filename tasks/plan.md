@@ -49,7 +49,7 @@ point is to learn each layer.
 - [x] T3: `GET /bills` endpoint, tested
 
 ### Checkpoint A: API works on its own
-- [ ] `dotnet test` green; `curl :5200/bills` returns 4 bills, newest first
+- [x] `dotnet test` green; `curl :5200/bills` returns 4 bills, newest first
 
 ### Phase 2: WebServer (BFF)
 - [ ] T4: WebServer project with `/health` and the typed `ApiClient`

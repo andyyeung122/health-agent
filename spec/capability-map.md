@@ -16,7 +16,7 @@ It uses only fake data. It is not a real HIPAA product.
 |------------|----------------|------------|
 | foundation | Walking skeleton: Next.js (SSR) → .NET Web App (BFF) → .NET Web API → PostgreSQL. Home page is a read-only dashboard of seeded demo bills (progress + savings per row); static `/about` page with the 4 steps. EF Core migrations. Local dev commands. | — |
 | delivery   | Dockerfile per service, docker-compose for local (web, bff, api, postgres), CI workflow yml that builds and tests only when a `v*` tag is pushed or when run by hand (`workflow_dispatch`). Nothing runs on ordinary pushes. | foundation |
-| cloud      | Deploy to Azure: Container Apps for the 3 services, Azure Database for PostgreSQL Flexible Server, secrets in Key Vault, the same workflow deploys after a tagged build passes, or when run by hand. | delivery |
+| cloud      | Deploy to Azure: Container Apps for the 3 services, Azure Database for PostgreSQL Flexible Server (the shared staging DB; devs can also point a local run at it via connection string, firewall-allowed IP, `sslmode=require`), secrets in Key Vault, the same workflow deploys after a tagged build passes, or when run by hand. | delivery |
 | identity   | Sign up, sign in, sign out. The BFF owns the session cookie; the API trusts only the BFF. | foundation |
 | bills      | Upload a bill (PDF/image) to blob storage, give bills an owner, record line items, change status (`uploaded → reviewing → negotiating → resolved`). The dashboard shows only your own bills. | identity |
 | payments   | Payment workflow on resolved bills: show the fee (20% of savings, capped at $300), get the user's consent, pay it (provider TBD in its spec, test mode only). | bills |
