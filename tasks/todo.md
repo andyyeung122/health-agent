@@ -28,7 +28,7 @@ same version as you, and remove the global install. Add a root `.dockerignore`.
 
 ---
 
-### - [ ] D1: WebAPI Dockerfile (runtime + migration bundle)
+### - [x] D1: WebAPI Dockerfile (runtime + migration bundle)
 
 **Description:** Multi-stage `ApplicationServer/WebAPI/Dockerfile`. A `build` stage restores
 (cached layer) and publishes. A `runtime` target runs the API as the non-root `app` user on
