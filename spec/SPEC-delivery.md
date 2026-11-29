@@ -156,6 +156,8 @@ This module adds no application logic, so it adds no unit tests. Its checks are:
 
 - **Always:** pin image versions (no `latest`); run app containers as non-root; keep build
   context at the repo root with a `.dockerignore`; keep the workflow's triggers to tags + manual.
+  Read every new migration's SQL before merging (`dotnet ef migrations script <previous> <new>`);
+  tests on an empty database can't catch a rename scaffolded as drop + add, or a data transform.
 - **Ask first:** pushing images to any registry; adding repository secrets; changing the
   workflow triggers; publishing ports other than 3000 and 5432.
 - **Never:** bake secrets or `.env*` files into an image; use the Compose dev password anywhere
@@ -196,12 +198,17 @@ This module adds no application logic, so it adds no unit tests. Its checks are:
 - Hot reload inside containers (`docker compose watch`): the native dev loop is faster for now.
 - HTTPS inside Compose: TLS is terminated by Azure in `cloud`.
 
+## Decisions
+
+1. Migrations ship as an EF Core migration bundle, run by a one-shot `migrate` service; `cloud`
+   reuses the same bundle as a deploy step. Migrations are tested by the integration tests
+   (`PostgresFixture` applies them to a fresh Postgres) and by the `stack` job.
+
+2. The `health-pg` container is removed once Compose's `db` exists; `db` takes over port 5432.
+3. The GitHub repo (`origin`) is **public**: Actions minutes are free, and everything committed
+   is world-readable. Only fictional data and the local-only Compose password may be committed.
+   Only people with write access can push tags or click **Run workflow**.
+
 ## Open Questions
 
-1. **Migrations:** a migration bundle run as a one-shot `migrate` service (recommended: it is
-   how production migrations usually run, and `cloud` reuses it), or simpler `Database.Migrate()`
-   in the API at startup (works locally, but risky with several replicas)?
-2. **`health-pg`:** OK to remove it and use Compose's `db` from now on (same port, empty volume, re-seeded)?
-3. **CI on GitHub:** the workflow needs the repo on GitHub, which `origin` already is. Is the
-   repo private? Actions minutes are free for public repos, and private repos get a monthly
-   free allowance, which this workflow uses only when you tag or click Run.
+None.
