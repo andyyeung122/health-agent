@@ -1,223 +1,172 @@
-# Tasks: foundation
+# Tasks: delivery
 
-Source: [spec/SPEC-foundation.md](../spec/SPEC-foundation.md) · Plan: [tasks/plan.md](plan.md)
+Source: [spec/SPEC-delivery.md](../spec/SPEC-delivery.md) · Plan: [tasks/plan.md](plan.md)
 
-Done means: acceptance criteria met, the task's tests pass, the affected solution builds clean
-(`dotnet build ApplicationServer/WebAPI/WebAPI.slnx` or the BFF's), and the work is committed.
+Done means: acceptance criteria met, the task's verification passes, the existing tests still
+pass (`dotnet test` for both solutions, `npm test --prefix web`), and the work is committed.
+Nothing is pushed to GitHub without asking first.
 
 ---
 
-## Phase 1: ApplicationServer (Web API)
+## Phase 1: Images and Compose
 
-### - [x] T0: Repo scaffolding (Docker prerequisite still open; needed before T2)
+### - [ ] D0: Local tool manifest for dotnet-ef, and `.dockerignore`
 
-**Description:** Create the empty solution and repo-wide settings, so every later project
-inherits the same build rules and git handles line endings and ignores consistently.
+**Description:** Pin `dotnet-ef` 10.0.15 in a repo-local tool manifest, so CI and Docker use the
+same version as you, and remove the global install. Add a root `.dockerignore`.
 
 **Acceptance criteria:**
-- [ ] Root `Directory.Build.props` sets `Nullable`, `ImplicitUsings`, `TreatWarningsAsErrors`. (Amended: the root `HealthAgent.slnx` was replaced by one solution per app, and `net10.0` moved to each app's own `Directory.Build.props`.)
-- [ ] `.gitignore` covers .NET (`bin/`, `obj/`), Node (`node_modules/`, `.next/`) and secrets (`.env*.local`). `.gitattributes` normalizes line endings (`* text=auto`).
-- [ ] Prerequisites confirmed: `dotnet --version` is 10.x, `node --version` is 26.x, `docker info` succeeds.
+- [ ] `.config/dotnet-tools.json` pins `dotnet-ef` 10.0.15. `dotnet tool restore` then `dotnet ef --version` works from the repo root, and the global tool is uninstalled.
+- [ ] `.dockerignore` excludes `**/bin`, `**/obj`, `**/node_modules`, `**/.next`, `.git`, `**/.env*` (except `.env.example`), `.playwright-mcp`, `**/TestResults`.
 
 **Verification:**
-- [ ] `dotnet build` of the (then empty) solution succeeds
-- [ ] `git status` shows no `bin/` or `obj/` noise
+- [ ] `dotnet ef migrations list --project ApplicationServer/WebAPI/WebAPI` shows `InitialCreate`
 
 **Dependencies:** None
-**Files:** `Directory.Build.props`, `global.json`, `.gitignore`, `.gitattributes`
+**Files:** `.config/dotnet-tools.json`, `.dockerignore`
+**Scope:** XS
+
+---
+
+### - [ ] D1: WebAPI Dockerfile (runtime + migration bundle)
+
+**Description:** Multi-stage `ApplicationServer/WebAPI/Dockerfile`. A `build` stage restores
+(cached layer) and publishes. A `runtime` target runs the API as the non-root `app` user on
+port 8080. A `migrator` target contains only the EF migration bundle (`efbundle`), built with
+`dotnet ef migrations bundle --self-contained`.
+
+**Acceptance criteria:**
+- [ ] `docker build -f ApplicationServer/WebAPI/Dockerfile --target runtime .` and `--target migrator .` both succeed from the repo root.
+- [ ] The runtime image runs as `app`, and its file listing contains no `.env*`, `bin/`/`obj/` source folders or test projects.
+- [ ] Changing only a `.cs` file and rebuilding reuses the cached `dotnet restore` layer.
+
+**Verification:**
+- [ ] `docker run --rm --entrypoint whoami <runtime image>` → `app`
+- [ ] Rebuild output after touching `Program.cs` shows `CACHED` for the restore step
+
+**Dependencies:** D0
+**Files:** `ApplicationServer/WebAPI/Dockerfile`
 **Scope:** S
 
 ---
 
-### - [x] T1: ApplicationServer project with `/health`
+### - [ ] D2: Compose `db` + `migrate` + `api`; retire `health-pg`
 
-**Description:** Create the Web API project with controllers enabled and a health endpoint,
-plus the integration test project using `WebApplicationFactory`.
-
-**Acceptance criteria:**
-- [ ] `ApplicationServer/WebAPI/WebAPI/` web project (controllers) runs on `http://localhost:5200`; `GET /health` returns `200 Healthy`.
-- [ ] `ApplicationServer/WebAPI/WebAPI.IntegrationTests/` (xUnit v3, `Microsoft.AspNetCore.Mvc.Testing`) has a passing health test.
-- [ ] Both projects are in the solution. `Program` is reachable by the test project (.NET 10 generates `public partial class Program`; no manual declaration).
-
-**Verification:**
-- [ ] `dotnet test --solution ApplicationServer/WebAPI/WebAPI.slnx` passes 1 test
-- [ ] `dotnet run --project ApplicationServer/WebAPI/WebAPI`, then `curl http://localhost:5200/health` → `Healthy`
-
-**Dependencies:** T0
-**Files:** `ApplicationServer/WebAPI/WebAPI/WebAPI.csproj`, `ApplicationServer/WebAPI/WebAPI/Program.cs`, `ApplicationServer/WebAPI/WebAPI/Properties/launchSettings.json`, `ApplicationServer/WebAPI/WebAPI.IntegrationTests/WebAPI.IntegrationTests.csproj`, `ApplicationServer/WebAPI/WebAPI.IntegrationTests/HealthTests.cs`
-**Scope:** M
-
----
-
-### - [x] T2: `bills` table, seed data and constraints
-
-**Description:** Add EF Core with Npgsql and snake_case naming, the `Bill` entity and the
-`BillStatus` enum (stored as lowercase text), CHECK constraints, and 4 fictional seeded
-bills (one per status) in the initial migration. Add a shared Testcontainers Postgres
-fixture that applies migrations. **Highest-risk task: needs Docker.**
+**Description:** Create `compose.yaml` with `db` (`postgres:18.7`, named volume
+`health-db-data`, `pg_isready` healthcheck, published on 5432), `migrate` (the `migrator`
+target, runs once after `db` is healthy), and `api` (the `runtime` target, starts after
+`migrate` completes, not published). Remove the old `health-pg` container first.
 
 **Acceptance criteria:**
-- [ ] `dotnet ef database update` creates `bills` with the columns and types from the spec (`numeric(10,2)`, `date`, `timestamptz`, `text`), plus 4 seeded rows.
-- [ ] An integration test proves Postgres rejects `saved_amount > billed_amount`, a negative `billed_amount`, and an unknown `status`.
-- [ ] No connection string in source. Local dev reads `ConnectionStrings:Default` from user-secrets.
+- [ ] From an empty volume, `docker compose up -d --build api` runs `migrate`, which exits 0, and the `bills` table has 4 rows.
+- [ ] `api` serves `GET /bills` on the Compose network (checked with a throwaway curl container); port 5200/8080 is not published to the host.
+- [ ] `docker compose down` + `up` keeps a changed row; `down -v` resets to the seed.
 
 **Verification:**
-- [ ] `dotnet test --solution ApplicationServer/WebAPI/WebAPI.slnx` passes (Docker running)
-- [ ] `docker exec -it health-pg psql -U postgres -d health_agent -c "\d bills"` matches the spec
-- [ ] Read the generated migration: precision and CHECK constraints present
+- [ ] `docker compose ps -a` shows `migrate` "Exited (0)"
+- [ ] `docker run --rm --network health-agent_default curlimages/curl -s http://api:8080/bills`
+- [ ] Foundation dev loop with Compose's db: `dotnet run --project ApplicationServer/WebAPI/WebAPI` (user-secrets point at localhost:5432) → `curl localhost:5200/bills`
+- [ ] Note whether `docker compose up --wait` tolerates the exited `migrate` container (plan risk #1)
 
-**Dependencies:** T1
-**Files:** `ApplicationServer/WebAPI/WebAPI/Models/Bill.cs`, `ApplicationServer/WebAPI/WebAPI/Data/AppDbContext.cs`, `ApplicationServer/WebAPI/WebAPI/Program.cs`, `ApplicationServer/WebAPI/WebAPI/Data/Migrations/*` (generated), `ApplicationServer/WebAPI/WebAPI.IntegrationTests/PostgresFixture.cs`, `ApplicationServer/WebAPI/WebAPI.IntegrationTests/BillConstraintTests.cs`
-**Scope:** M (migration files are generated, not hand-written)
-
----
-
-### - [x] T3: `GET /bills` endpoint
-
-**Description:** A controller returning `BillDto` records, newest `serviceDate` first, with
-lowercase string enum JSON. Integration-tested against the Testcontainers database.
-
-**Acceptance criteria:**
-- [ ] `GET /bills` returns the 4 seeded bills ordered by `serviceDate` descending, matching the JSON shape in the spec.
-- [ ] `savedAmount` is `null` where no savings exist. `status` is a lowercase string.
-- [ ] The controller returns DTOs, never EF entities.
-
-**Verification:**
-- [ ] `dotnet test --solution ApplicationServer/WebAPI/WebAPI.slnx` passes
-- [ ] `curl http://localhost:5200/bills` shows 4 bills
-
-**Dependencies:** T2
-**Files:** `ApplicationServer/WebAPI/WebAPI/Controllers/BillsController.cs`, `ApplicationServer/WebAPI/WebAPI/Program.cs` (JSON options), `ApplicationServer/WebAPI/WebAPI.IntegrationTests/BillsEndpointTests.cs`
+**Dependencies:** D1
+**Files:** `compose.yaml`
 **Scope:** S
 
 ---
 
-## Checkpoint A: API works on its own
-- [x] `dotnet test --solution ApplicationServer/WebAPI/WebAPI.slnx` all green (Checkpoint A covers WebAPI only)
-- [x] `curl :5200/bills` and `curl :5200/health` behave as the spec says
-- [x] Commit
+### - [ ] D3: HealthPortal Dockerfile + Compose `portal`
 
----
-
-## Phase 2: WebServer (BFF)
-
-### - [x] T4: WebServer project with `/health` and `ApiClient`
-
-**Description:** Create the BFF web project (controllers) on port 5100, with `IApiClient`
-and a typed `HttpClient` implementation whose base address comes from `Api:BaseUrl`. The
-BFF has its own `BillDto` record.
+**Description:** Multi-stage `WebServer/HealthPortal/Dockerfile` (same pattern as WebAPI, no
+bundle). Add a `portal` service with `Api__BaseUrl=http://api:8080`, `Production` environment,
+not published.
 
 **Acceptance criteria:**
-- [ ] `GET http://localhost:5100/health` returns `200 Healthy`.
-- [ ] `IApiClient.GetBillsAsync(CancellationToken)` is registered in DI with `AddHttpClient<IApiClient, ApiClient>`. The base URL is read from config and is not hard-coded.
-- [ ] No EF Core or Npgsql reference in this project.
+- [ ] `portal` returns the same JSON for `/api/bills` as `api` returns for `/bills` (on the Compose network).
+- [ ] With `api` stopped, `portal` returns 502.
+- [ ] Runs as `app`.
 
 **Verification:**
-- [ ] `dotnet build WebServer/HealthPortal/HealthPortal.slnx` clean
-- [ ] `curl http://localhost:5100/health` → `Healthy`
+- [ ] Throwaway curl container: `http://portal:8080/api/bills` vs `http://api:8080/bills`
+- [ ] `docker compose stop api` → curl portal → 502; `docker compose start api`
 
-**Dependencies:** T0 (the contract comes from the spec; the running API isn't needed yet)
-**Files** (same shape as `ApplicationServer/WebAPI/`): `WebServer/HealthPortal/HealthPortal.slnx`, `WebServer/HealthPortal/Directory.Build.props`, `WebServer/HealthPortal/HealthPortal/HealthPortal.csproj`, `.../Program.cs`, `.../Properties/launchSettings.json`, `.../appsettings.Development.json`, `.../ApiClient.cs`
-**Scope:** M
-
----
-
-### - [x] T5: `GET /api/bills` with 502 handling
-
-**Description:** `BillsController` in WebServer calls `IApiClient` and returns the bills. When
-the API is unreachable (`HttpRequestException`) it returns `502` ProblemDetails and logs a
-warning. Unit-tested with Moq.
-
-**Acceptance criteria:**
-- [ ] Unit test (Moq): the controller returns exactly what the mocked `IApiClient` returns.
-- [ ] Unit test (Moq): a mocked `HttpRequestException` gives a 502 `ProblemDetails`, with no exception details in the body.
-- [ ] With both services running, `/api/bills` JSON is the same as `/bills` JSON.
-
-**Verification:**
-- [ ] `dotnet test --solution WebServer/HealthPortal/HealthPortal.slnx` passes
-- [ ] `curl :5100/api/bills`; then stop ApplicationServer and curl again → 502
-
-**Dependencies:** T4 (and T3 for the manual check)
-**Files:** `WebServer/HealthPortal/HealthPortal/Controllers/BillsController.cs`, `WebServer/HealthPortal/HealthPortal.UnitTests/HealthPortal.UnitTests.csproj`, `WebServer/HealthPortal/HealthPortal.UnitTests/BillsControllerTests.cs`
+**Dependencies:** D2
+**Files:** `WebServer/HealthPortal/Dockerfile`, `compose.yaml`
 **Scope:** S
 
 ---
 
-## Checkpoint B: BFF works
-- [x] All .NET tests green
-- [x] Spec success criteria 6 (502 part) and 7 pass
-- [x] Commit
+### - [ ] D4: Next.js standalone Dockerfile + Compose `web`
 
----
-
-## Phase 3: Next.js
-
-### - [x] T6: Next.js app and the static `/about` page
-
-**Description:** Scaffold `web/` with create-next-app (TypeScript, Tailwind, ESLint, App
-Router, npm). Add a simple nav in the layout (Dashboard, About) and the static `/about`
-page with the 4 "How it works" steps, written in our own words.
+**Description:** Set `output: "standalone"` in `web/next.config.ts`. Write a multi-stage
+`web/Dockerfile` (`node:26-alpine`: deps → build → runtime with `.next/standalone`,
+`.next/static` and `public/`), running as the image's non-root `node` user. Add a `web` service
+(`BFF_URL=http://portal:8080`, published on 3000, healthcheck `wget -qO- localhost:3000/about`).
 
 **Acceptance criteria:**
-- [ ] `npm run dev --prefix web` serves `/about` with the 4 steps.
-- [ ] The `npm run build --prefix web` output lists `/about` as static.
-- [ ] The nav links to `/` and `/about`. `/` can be a placeholder until T8.
+- [ ] `docker compose up --build --wait` from an empty volume → `http://localhost:3000` shows the 4 bills, styled; `/about` works.
+- [ ] Only ports 3000 and 5432 are published (`docker compose ps`).
+- [ ] `npm run dev --prefix web` and `npm run build --prefix web` still work outside Docker.
 
 **Verification:**
-- [ ] `npm run lint --prefix web` and `npm run build --prefix web` pass
-- [ ] Manual: open `http://localhost:3000/about`
+- [ ] Spec success criteria 1–5 walked through
+- [ ] Browser screenshot of the containerized dashboard
 
-**Dependencies:** T0
-**Files:** `web/*` (generated), `web/app/layout.tsx`, `web/app/about/page.tsx`
-**Scope:** S (generated files excluded)
-
----
-
-### - [x] T7: `BillTable` component and Vitest
-
-**Description:** Set up Vitest + React Testing Library + jsdom, the way the current Next.js
-testing guide describes. Build `BillTable`: one row per bill, USD money formatting, `—` for
-null savings, and a 4-step progress indicator derived from `status`. It has an accessible
-label, and it does not rely on colour alone.
-
-**Acceptance criteria:**
-- [ ] `npm test --prefix web` runs Vitest. Tests cover money formatting, `—` for null, and the progress step for each of the 4 statuses.
-- [ ] `BillTable` is a plain component that takes `bills` as props, with no data fetching.
-- [ ] A shared `Bill` TypeScript type matches the spec JSON.
-
-**Verification:**
-- [ ] `npm test --prefix web` passes
-- [ ] `npm run lint --prefix web` passes
-
-**Dependencies:** T6
-**Files:** `web/vitest.config.mts`, `web/package.json`, `web/components/BillTable.tsx`, `web/components/BillTable.test.tsx`, `web/lib/types.ts`
-**Scope:** M
-
----
-
-### - [x] T8: Dashboard page wired to the BFF
-
-**Description:** `lib/bff.ts` is a server-only fetch of `${BFF_URL}/api/bills` that throws on
-a non-OK response. `app/page.tsx` renders `BillTable` per request. `app/error.tsx` shows a
-friendly message when the BFF fails. `.env.example` documents `BFF_URL`.
-
-**Acceptance criteria:**
-- [ ] `/` shows the 4 seeded bills, and view-source contains the provider names.
-- [ ] An `UPDATE bills ...` in Postgres shows on the next refresh, and the build output lists `/` as dynamic.
-- [ ] With the API stopped, `/` shows the error page while `/about` still works. The browser makes no requests to :5100 or :5200.
-
-**Verification:**
-- [ ] `npm run build --prefix web` and `npm test --prefix web` pass
-- [ ] Manual: run all three services and walk through spec success criteria 3, 4, 5, 6 and 8
-
-**Dependencies:** T5, T7
-**Files:** `web/lib/bff.ts`, `web/app/page.tsx`, `web/app/error.tsx`, `web/.env.example`
+**Dependencies:** D3
+**Files:** `web/next.config.ts`, `web/Dockerfile`, `compose.yaml`
 **Scope:** S
 
 ---
 
-## Checkpoint C: Foundation complete
-- [x] All 8 spec success criteria pass
-- [x] `dotnet test` and `npm test` green; both builds clean
-- [x] Commit; mark `SPEC-foundation.md` as implemented
-- [x] Review with you before starting the `delivery` spec
+## Checkpoint A: Full stack runs in containers
+- [ ] Spec success criteria 1–6 pass locally
+- [ ] All existing tests still green
+- [ ] Commit (local only), then review with you before anything is pushed
+
+---
+
+## Phase 2: CI
+
+### - [ ] D5: GitHub Actions workflow
+
+**Description:** `.github/workflows/ci.yml`, triggered by `push: tags: ['v*']` and
+`workflow_dispatch`. Jobs: `dotnet` (setup .NET 10, `dotnet tool restore`, test both
+solutions), `web` (setup Node 26, `npm ci`, lint, test, build), `stack` (needs both:
+`docker compose up --build --wait`, curl `localhost:3000` for "Northgate Imaging", always
+`docker compose down -v`).
+
+**Acceptance criteria:**
+- [ ] A push to `main` does not start the workflow. **Run workflow** does, and so does pushing tag `v0.1.0`. All 3 jobs pass.
+- [ ] A deliberately failing test on a throwaway branch (workflow run by hand on that branch) makes the workflow fail. The branch is then deleted.
+
+**Verification:**
+- [ ] GitHub → Actions run history shows the three runs above
+- [ ] (Each push and tag confirmed with you first)
+
+**Dependencies:** D4 (and Checkpoint A review)
+**Files:** `.github/workflows/ci.yml`
+**Scope:** S
+
+---
+
+### - [ ] D6: Fold changes into SPEC-foundation; mark delivery implemented
+
+**Description:** Apply the spec's "Changes to foundation" section to `SPEC-foundation.md`:
+`dotnet tool restore`, `docker compose up -d db`, standalone output. Mark `SPEC-delivery.md`
+implemented.
+
+**Acceptance criteria:**
+- [ ] SPEC-foundation's Commands section has no `health-pg` and no global-tool install.
+- [ ] SPEC-delivery status reads implemented.
+
+**Verification:**
+- [ ] `git grep -n "health-pg\|tool install --global" spec/` returns only historical mentions
+
+**Dependencies:** D5
+**Files:** `spec/SPEC-foundation.md`, `spec/SPEC-delivery.md`
+**Scope:** XS
+
+---
+
+## Checkpoint B: Delivery complete
+- [ ] Spec success criteria 7–8 pass on GitHub
+- [ ] Review with you before the `cloud` spec

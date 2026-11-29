@@ -1,82 +1,80 @@
-# Implementation Plan: foundation
+# Implementation Plan: delivery
 
-Source spec: [spec/SPEC-foundation.md](../spec/SPEC-foundation.md)
+Source spec: [spec/SPEC-delivery.md](../spec/SPEC-delivery.md)
 Task details: [tasks/todo.md](todo.md)
+Previous plan: [archive/foundation-plan.md](archive/foundation-plan.md)
 
 ## Overview
 
-Build the walking skeleton bottom-up along the request path: PostgreSQL → ApplicationServer
-(Web API) → WebServer (BFF) → Next.js. Each phase ends with something you can curl or open
-in a browser. The riskiest piece (Testcontainers + Docker on Windows) comes early so it
-fails fast.
+Containerize the stack bottom-up along the same request path as foundation: database and
+migrations → WebAPI → HealthPortal → Next.js. Each step adds one service to `compose.yaml`
+and proves it works before the next one depends on it. CI comes last, once the stack it
+smoke-tests exists locally. Every push to GitHub is confirmed with you first, because the repo is public.
 
 ## Dependency Graph
 
 ```
-T0 repo scaffolding
- ├── T1 ApplicationServer + /health ──► T2 bills table, seed, constraints ──► T3 GET /bills
- │                                                                              │
- ├── T4 WebServer + /health + ApiClient ──────────────────────────► T5 GET /api/bills
- │                                                                              │
- └── T6 Next.js + /about ──► T7 BillTable + Vitest ──────────────────► T8 dashboard page
+D0 tool manifest + .dockerignore
+ └── D1 WebAPI Dockerfile (runtime + migration bundle)
+      └── D2 compose: db + migrate + api   (retires health-pg)
+           └── D3 HealthPortal Dockerfile + compose portal
+                └── D4 web Dockerfile (standalone) + compose web
+                     └── D5 CI workflow (dotnet, web, stack jobs)
+                          └── D6 docs: fold changes into SPEC-foundation, mark delivery implemented
 ```
 
-T4 and T6–T7 do not depend on the API being finished. They only need its contract, which
-is already fixed in the spec. They could run in parallel, but we'll go in order, since the
-point is to learn each layer.
+Strictly sequential: each compose service depends on the one before it, and CI's `stack`
+job depends on the whole compose file.
 
 ## Architecture Decisions
 
-- **No shared DTO project.** WebServer declares its own `BillDto` record. The two services
-  agree on JSON, not on a shared assembly, so either one can be deployed alone.
-- **Enum stored lowercase.** `BillStatus` is converted to and from lowercase text in EF
-  (`uploaded`, ...), with a CHECK constraint. JSON uses the same lowercase strings
-  (`JsonStringEnumConverter` with camelCase policy).
-- **Fixed dev ports** in each `launchSettings.json`: ApplicationServer 5200, WebServer 5100.
-- **.NET settings:** the root `Directory.Build.props` sets `Nullable`, `ImplicitUsings` and
-  `TreatWarningsAsErrors`. Each .NET app folder (e.g. `ApplicationServer/WebAPI/`) holds its own solution, its
-  test project, and a `Directory.Build.props` that sets `TargetFramework` and imports the
-  root one, so the two apps can be upgraded separately. There is no repo-wide solution.
-- **Tests share one Postgres container** per test run through an xUnit fixture, so the
-  container starts once and not once per test.
+- **Build context = repo root, Dockerfile next to each app.** The root `Directory.Build.props`
+  and `global.json` must be inside the context. `.dockerignore` keeps the context small and secret-free.
+- **Layer order for .NET:** copy the props files and `.csproj`/`.slnx` first → `dotnet restore` →
+  copy source → `publish`. Code changes then reuse the cached restore layer.
+- **One WebAPI Dockerfile, two final targets:** `runtime` (the API) and `migrator` (the EF
+  bundle on a small runtime-deps base). Compose picks the target per service, so they share
+  the build stage.
+- **Compose service names are the hostnames** (`db`, `api`, `portal`), so config is
+  `Host=db`, `http://api:8080`, `http://portal:8080`. Only `web:3000` and `db:5432` are published.
+- **Startup order:** `db` healthcheck (`pg_isready`) → `migrate` (`service_completed_successfully`)
+  → `api` → `portal` → `web` (healthcheck with `wget`, which busybox provides in alpine).
+- **Verification of internal services** (not published to the host) uses a throwaway
+  `curlimages/curl` container on the Compose network. It's for checking only and is never in `compose.yaml`.
 
 ## Task List
 
-### Phase 1: ApplicationServer (Web API)
-- [x] T0: Repo scaffolding (solution, build props, gitignore, gitattributes)
-- [x] T1: ApplicationServer project with `/health` and its integration test project
-- [x] T2: `bills` table, seed data and constraints, tested against real Postgres
-- [x] T3: `GET /bills` endpoint, tested
+### Phase 1: Images and Compose
+- [ ] D0: Local tool manifest for dotnet-ef, and `.dockerignore`
+- [ ] D1: WebAPI Dockerfile (runtime + migration bundle targets)
+- [ ] D2: Compose `db` + `migrate` + `api`; retire `health-pg`
+- [ ] D3: HealthPortal Dockerfile + Compose `portal`
+- [ ] D4: Next.js standalone Dockerfile + Compose `web`
 
-### Checkpoint A: API works on its own
-- [x] `dotnet test` green; `curl :5200/bills` returns 4 bills, newest first
+### Checkpoint A: Full stack runs in containers
+- [ ] Spec success criteria 1–6 pass locally
+- [ ] Review with you before anything is pushed to GitHub
 
-### Phase 2: WebServer (BFF)
-- [x] T4: WebServer project with `/health` and the typed `ApiClient`
-- [x] T5: `GET /api/bills` pass-through and 502 handling, unit tested with Moq
+### Phase 2: CI
+- [ ] D5: GitHub Actions workflow (`dotnet`, `web`, `stack` jobs)
+- [ ] D6: Fold the "Changes to foundation" into SPEC-foundation; mark delivery implemented
 
-### Checkpoint B: BFF works
-- [x] `curl :5100/api/bills` returns the same JSON as `:5200/bills`; stopping the API gives 502
-
-### Phase 3: Next.js
-- [x] T6: Next.js app with layout nav and the static `/about` page
-- [x] T7: `BillTable` component and Vitest setup
-- [x] T8: Dashboard page wired to the BFF, plus the error page
-
-### Checkpoint C: Foundation complete
-- [x] All 8 success criteria in the spec pass
-- [x] Review with you before starting `delivery`
+### Checkpoint B: Delivery complete
+- [ ] Spec success criteria 7–8 pass on GitHub
+- [ ] Review with you before the `cloud` spec
 
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |
 |------|--------|------------|
-| Docker Desktop not installed, or WSL2 backend not running | High: blocks T2 tests and local Postgres | Prerequisite check in T0. Install Docker Desktop before T2. |
-| Next.js "Cache Components" (default in new App Router apps) refuses an uncached fetch outside `<Suspense>` at build time | Med | T8 wraps the table in `<Suspense>` (or uses `connection()`). Check current Next.js docs before writing T8. |
-| EF `HasData` seed with `DateOnly` / `decimal` produces migration diffs or wrong precision | Low | Set `HasPrecision(10,2)` explicitly. Check the generated migration SQL in T2. |
-| Ports 5100/5200/3000/5432 already in use | Low | Spot-check with `netstat -ano \| findstr :5200` if `dotnet run` fails to bind. |
-| Line-ending churn (git warned on CRLF) | Low | `.gitattributes` in T0. |
+| `docker compose up --wait` treats the one-shot `migrate` container exiting as a failure (behaviour has varied across Compose versions) | Med: CI `stack` job | Test it in D2 on your Compose v5.7. If it fails, wait on the specific long-running services (`up --wait web`). |
+| Next.js `next/font/google` downloads fonts at build time | Med: Docker build needs internet | Fine locally and on GitHub runners. Note it; switch to `next/font/local` only if a build environment is offline. |
+| Testcontainers inside GitHub Actions | Low | `ubuntu-latest` ships Docker; Testcontainers detects it automatically. |
+| Port 5432 still held by `health-pg` | Low | D2 removes `health-pg` before starting Compose's `db`. |
+| `postgres:18.7` tag doesn't exist or gets yanked | Low | Check with `docker pull` in D2; fall back to the exact tag Docker Hub lists. |
+| Standalone output misses `public/` or `.next/static` | Low | Copy both explicitly, as the Next.js Dockerfile guide does; D4 checks the dashboard renders with styles. |
+| Pushing to a public repo | High if secrets slip in | `.dockerignore` and `.gitignore` reviewed in D0; `git status` and diff checked before every push; every push confirmed with you. |
 
 ## Open Questions
 
-None. The spec's questions are resolved.
+None.

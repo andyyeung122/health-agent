@@ -1,6 +1,6 @@
 # Spec: delivery — V1
 
-Status: DRAFT (awaiting approval)
+Status: APPROVED 2026-11-29
 Module id: `delivery` (see [capability-map.md](capability-map.md)) · Depends on: `foundation` (implemented)
 
 ## Objective
