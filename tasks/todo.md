@@ -50,10 +50,10 @@ port 8080. A `migrator` target contains only the EF migration bundle (`efbundle`
 
 ---
 
-### - [ ] D2: Compose `db` + `migrate` + `api`; retire `health-pg`
+### - [x] D2: Compose `db` + `migrate` + `api`; retire `health-pg`
 
 **Description:** Create `compose.yaml` with `db` (`postgres:18.7`, named volume
-`health-db-data`, `pg_isready` healthcheck, published on 5432), `migrate` (the `migrator`
+`health-db-data`, `pg_isready` healthcheck, published on host port 5433), `migrate` (the `migrator`
 target, runs once after `db` is healthy), and `api` (the `runtime` target, starts after
 `migrate` completes, not published). Remove the old `health-pg` container first.
 
@@ -65,7 +65,7 @@ target, runs once after `db` is healthy), and `api` (the `runtime` target, start
 **Verification:**
 - [ ] `docker compose ps -a` shows `migrate` "Exited (0)"
 - [ ] `docker run --rm --network health-agent_default curlimages/curl -s http://api:8080/bills`
-- [ ] Foundation dev loop with Compose's db: `dotnet run --project ApplicationServer/WebAPI/WebAPI` (user-secrets point at localhost:5432) → `curl localhost:5200/bills`
+- [ ] Foundation dev loop with Compose's db: `dotnet run --project ApplicationServer/WebAPI/WebAPI` (user-secrets point at localhost:5433) → `curl localhost:5200/bills`
 - [ ] Note whether `docker compose up --wait` tolerates the exited `migrate` container (plan risk #1)
 
 **Dependencies:** D1
@@ -104,7 +104,7 @@ not published.
 
 **Acceptance criteria:**
 - [ ] `docker compose up --build --wait` from an empty volume → `http://localhost:3000` shows the 4 bills, styled; `/about` works.
-- [ ] Only ports 3000 and 5432 are published (`docker compose ps`).
+- [ ] Only ports 3000 and 5433 are published (`docker compose ps`).
 - [ ] `npm run dev --prefix web` and `npm run build --prefix web` still work outside Docker.
 
 **Verification:**

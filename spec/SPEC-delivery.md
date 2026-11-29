@@ -95,7 +95,7 @@ and `global.json` apply to every .NET build.
 | web | `BFF_URL` | `http://portal:8080` |
 | api, portal | `ASPNETCORE_ENVIRONMENT` | `Production` (containers behave like the real thing; dev settings files are not used) |
 
-Ports published to your machine: **only `3000` (web) and `5432` (db)**. The api and portal are
+Ports published to your machine: **only `3000` (web) and `5433` (db, mapped to its internal 5432)**. The api and portal are
 reachable only inside the Compose network, which mirrors the rule that the browser never calls
 them. (`docker compose exec` still gets you in for debugging.)
 
@@ -159,7 +159,7 @@ This module adds no application logic, so it adds no unit tests. Its checks are:
   Read every new migration's SQL before merging (`dotnet ef migrations script <previous> <new>`);
   tests on an empty database can't catch a rename scaffolded as drop + add, or a data transform.
 - **Ask first:** pushing images to any registry; adding repository secrets; changing the
-  workflow triggers; publishing ports other than 3000 and 5432.
+  workflow triggers; publishing ports other than 3000 and 5433.
 - **Never:** bake secrets or `.env*` files into an image; use the Compose dev password anywhere
   but local; let CI deploy (that's `cloud`); auto-migrate the database from the app on startup.
 
@@ -169,7 +169,7 @@ This module adds no application logic, so it adds no unit tests. Its checks are:
    services; `migrate` exits with code 0; `http://localhost:3000` shows the 4 seeded bills.
 2. `docker compose down` then `up` keeps a database change (named volume). `down -v` resets it.
 3. `docker compose exec api whoami` and `docker compose exec portal whoami` print `app`.
-4. `docker compose ps` shows only ports 3000 and 5432 published to the host.
+4. `docker compose ps` shows only ports 3000 and 5433 published to the host.
 5. `.env.local`, `node_modules`, `bin` and `obj` are not in any image (checked by listing the image's files).
 6. With only `docker compose up -d db` running, the foundation dev loop still works:
    `dotnet run`/F5 for both .NET apps + `npm run dev`, dashboard at :3000.
@@ -181,8 +181,8 @@ This module adds no application logic, so it adds no unit tests. Its checks are:
 ## Changes to foundation
 
 - `dotnet tool install --global dotnet-ef` → `dotnet tool restore` (local manifest).
-- `docker run --name health-pg ...` → `docker compose up -d db`. The old `health-pg`
-  container is removed, since both want port 5432. Its data is only the seed rows, which the
+- `docker run --name health-pg ...` → `docker compose up -d db`, and user-secrets `Port=5432` → `Port=5433`. The old `health-pg`
+  container is removed, to avoid two local databases for one app. Its data is only the seed rows, which the
   migration recreates.
 - `web/next.config.ts` gains `output: "standalone"`.
 
@@ -204,7 +204,7 @@ This module adds no application logic, so it adds no unit tests. Its checks are:
    reuses the same bundle as a deploy step. Migrations are tested by the integration tests
    (`PostgresFixture` applies them to a fresh Postgres) and by the `stack` job.
 
-2. The `health-pg` container is removed once Compose's `db` exists; `db` takes over port 5432.
+2. The `health-pg` container is removed once Compose's `db` exists; `db` is published on host port **5433**, because 5432 is used by another local project's Postgres; local user-secrets use `Port=5433`.
 3. The GitHub repo (`origin`) is **public**: Actions minutes are free, and everything committed
    is world-readable. Only fictional data and the local-only Compose password may be committed.
    Only people with write access can push tags or click **Run workflow**.

@@ -36,7 +36,7 @@ job depends on the whole compose file.
   bundle on a small runtime-deps base). Compose picks the target per service, so they share
   the build stage.
 - **Compose service names are the hostnames** (`db`, `api`, `portal`), so config is
-  `Host=db`, `http://api:8080`, `http://portal:8080`. Only `web:3000` and `db:5432` are published.
+  `Host=db`, `http://api:8080`, `http://portal:8080`. Only `web:3000` and `db` (host 5433 → 5432) are published.
 - **Startup order:** `db` healthcheck (`pg_isready`) → `migrate` (`service_completed_successfully`)
   → `api` → `portal` → `web` (healthcheck with `wget`, which busybox provides in alpine).
 - **Verification of internal services** (not published to the host) uses a throwaway
@@ -47,7 +47,7 @@ job depends on the whole compose file.
 ### Phase 1: Images and Compose
 - [x] D0: Local tool manifest for dotnet-ef, and `.dockerignore`
 - [x] D1: WebAPI Dockerfile (runtime + migration bundle targets)
-- [ ] D2: Compose `db` + `migrate` + `api`; retire `health-pg`
+- [x] D2: Compose `db` + `migrate` + `api`; retire `health-pg`
 - [ ] D3: HealthPortal Dockerfile + Compose `portal`
 - [ ] D4: Next.js standalone Dockerfile + Compose `web`
 
@@ -67,10 +67,10 @@ job depends on the whole compose file.
 
 | Risk | Impact | Mitigation |
 |------|--------|------------|
-| `docker compose up --wait` treats the one-shot `migrate` container exiting as a failure (behaviour has varied across Compose versions) | Med: CI `stack` job | Test it in D2 on your Compose v5.7. If it fails, wait on the specific long-running services (`up --wait web`). |
+| `docker compose up --wait` treats the one-shot `migrate` container exiting as a failure (behaviour has varied across Compose versions) | Resolved | Checked in D2 on Compose v5.7.1: `up --wait` exits 0 with `migrate` exited (0). |
 | Next.js `next/font/google` downloads fonts at build time | Med: Docker build needs internet | Fine locally and on GitHub runners. Note it; switch to `next/font/local` only if a build environment is offline. |
 | Testcontainers inside GitHub Actions | Low | `ubuntu-latest` ships Docker; Testcontainers detects it automatically. |
-| Port 5432 still held by `health-pg` | Low | D2 removes `health-pg` before starting Compose's `db`. |
+| Port 5432 held by another local Postgres | Happened | `db` publishes on host port 5433; user-secrets updated to match. |
 | `postgres:18.7` tag doesn't exist or gets yanked | Low | Check with `docker pull` in D2; fall back to the exact tag Docker Hub lists. |
 | Standalone output misses `public/` or `.next/static` | Low | Copy both explicitly, as the Next.js Dockerfile guide does; D4 checks the dashboard renders with styles. |
 | Pushing to a public repo | High if secrets slip in | `.dockerignore` and `.gitignore` reviewed in D0; `git status` and diff checked before every push; every push confirmed with you. |

@@ -1,0 +1,40 @@
+# Local stack. `docker compose up --build --wait` runs everything; `docker compose up -d db`
+# gives the native dev loop (dotnet run / npm run dev) just the database.
+# The password default is for this machine only; real environments use Key Vault (see `cloud`).
+name: health-agent
+
+x-db-connection: &db-connection
+  ConnectionStrings__Default: Host=db;Database=health_agent;Username=postgres;Password=${POSTGRES_PASSWORD:-postgres}
+
+services:
+  db:
+    image: postgres:18.7
+    environment:
+      POSTGRES_DB: health_agent
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    # Host port 5433: 5432 is used by another local project's Postgres.
+    ports: ["5433:5432"]
+    volumes:
+      - health-db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d health_agent"]
+      interval: 2s
+      retries: 15
+
+  # One-shot: applies pending migrations, then exits. The API only starts if it succeeds.
+  migrate:
+    build: { context: ., dockerfile: ApplicationServer/WebAPI/Dockerfile, target: migrator }
+    environment: *db-connection
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    build: { context: ., dockerfile: ApplicationServer/WebAPI/Dockerfile, target: runtime }
+    environment:
+      <<: *db-connection
+      ASPNETCORE_ENVIRONMENT: Production
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+volumes:
+  health-db-data:
