@@ -10,7 +10,7 @@ Nothing is pushed to GitHub without asking first.
 
 ## Phase 1: Images and Compose
 
-### - [ ] D0: Local tool manifest for dotnet-ef, and `.dockerignore`
+### - [x] D0: Local tool manifest for dotnet-ef, and `.dockerignore`
 
 **Description:** Pin `dotnet-ef` 10.0.15 in a repo-local tool manifest, so CI and Docker use the
 same version as you, and remove the global install. Add a root `.dockerignore`.

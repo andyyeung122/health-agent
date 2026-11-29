@@ -45,7 +45,7 @@ job depends on the whole compose file.
 ## Task List
 
 ### Phase 1: Images and Compose
-- [ ] D0: Local tool manifest for dotnet-ef, and `.dockerignore`
+- [x] D0: Local tool manifest for dotnet-ef, and `.dockerignore`
 - [ ] D1: WebAPI Dockerfile (runtime + migration bundle targets)
 - [ ] D2: Compose `db` + `migrate` + `api`; retire `health-pg`
 - [ ] D3: HealthPortal Dockerfile + Compose `portal`

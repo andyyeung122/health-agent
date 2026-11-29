@@ -1,0 +1,24 @@
+# Everything here stays out of `docker build` (the build context is the repo root).
+# Smaller context = faster builds; and secrets/local state can never end up in an image.
+
+# Build output and dependencies (images rebuild these themselves)
+**/bin
+**/obj
+**/TestResults
+**/node_modules
+**/.next
+
+# Secrets and local env files (only the documented example may go in)
+**/.env*
+!**/.env.example
+
+# Repo and tooling noise
+.git
+.github
+.vs
+.vscode
+.idea
+.playwright-mcp
+spec
+tasks
+**/*.md
