@@ -43,5 +43,18 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
     depends_on: [api]
 
+  web:
+    build: { context: ., dockerfile: web/Dockerfile }
+    environment:
+      BFF_URL: http://portal:8080
+    ports: ["3000:3000"]
+    depends_on: [portal]
+    healthcheck:
+      # busybox wget ships with alpine; /about is static, so this checks the server, not the API.
+      # 127.0.0.1, not localhost: alpine resolves localhost to ::1, and the server listens on IPv4.
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/about"]
+      interval: 3s
+      retries: 20
+
 volumes:
   health-db-data:

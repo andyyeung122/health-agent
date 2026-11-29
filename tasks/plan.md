@@ -49,10 +49,10 @@ job depends on the whole compose file.
 - [x] D1: WebAPI Dockerfile (runtime + migration bundle targets)
 - [x] D2: Compose `db` + `migrate` + `api`; retire `health-pg`
 - [x] D3: HealthPortal Dockerfile + Compose `portal`
-- [ ] D4: Next.js standalone Dockerfile + Compose `web`
+- [x] D4: Next.js standalone Dockerfile + Compose `web`
 
 ### Checkpoint A: Full stack runs in containers
-- [ ] Spec success criteria 1–6 pass locally
+- [x] Spec success criteria 1–6 pass locally
 - [ ] Review with you before anything is pushed to GitHub
 
 ### Phase 2: CI

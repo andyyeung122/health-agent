@@ -95,7 +95,7 @@ not published.
 
 ---
 
-### - [ ] D4: Next.js standalone Dockerfile + Compose `web`
+### - [x] D4: Next.js standalone Dockerfile + Compose `web`
 
 **Description:** Set `output: "standalone"` in `web/next.config.ts`. Write a multi-stage
 `web/Dockerfile` (`node:26-alpine`: deps → build → runtime with `.next/standalone`,
@@ -118,8 +118,8 @@ not published.
 ---
 
 ## Checkpoint A: Full stack runs in containers
-- [ ] Spec success criteria 1–6 pass locally
-- [ ] All existing tests still green
+- [x] Spec success criteria 1–6 pass locally
+- [x] All existing tests still green
 - [ ] Commit (local only), then review with you before anything is pushed
 
 ---
