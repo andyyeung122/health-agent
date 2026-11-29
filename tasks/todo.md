@@ -74,7 +74,7 @@ target, runs once after `db` is healthy), and `api` (the `runtime` target, start
 
 ---
 
-### - [ ] D3: HealthPortal Dockerfile + Compose `portal`
+### - [x] D3: HealthPortal Dockerfile + Compose `portal`
 
 **Description:** Multi-stage `WebServer/HealthPortal/Dockerfile` (same pattern as WebAPI, no
 bundle). Add a `portal` service with `Api__BaseUrl=http://api:8080`, `Production` environment,

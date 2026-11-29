@@ -1,0 +1,20 @@
+# syntax=docker/dockerfile:1
+# Build from the repo root:  docker build -f WebServer/HealthPortal/Dockerfile .
+# Same pattern as ApplicationServer/WebAPI/Dockerfile, minus the migration bundle.
+
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+COPY global.json Directory.Build.props ./
+COPY WebServer/HealthPortal/Directory.Build.props WebServer/HealthPortal/
+COPY WebServer/HealthPortal/HealthPortal/HealthPortal.csproj WebServer/HealthPortal/HealthPortal/
+# Restore in its own layer: it reruns only when the .csproj changes.
+RUN dotnet restore WebServer/HealthPortal/HealthPortal/HealthPortal.csproj
+COPY WebServer/HealthPortal/HealthPortal/ WebServer/HealthPortal/HealthPortal/
+RUN dotnet publish WebServer/HealthPortal/HealthPortal/HealthPortal.csproj -c Release --no-restore -o /app
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+WORKDIR /app
+COPY --from=build /app .
+USER $APP_UID
+# Listens on 8080; Api__BaseUrl must point at the WebAPI (set in compose.yaml).
+ENTRYPOINT ["dotnet", "HealthPortal.dll"]

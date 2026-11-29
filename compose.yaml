@@ -36,5 +36,12 @@ services:
     depends_on:
       migrate: { condition: service_completed_successfully }
 
+  portal:
+    build: { context: ., dockerfile: WebServer/HealthPortal/Dockerfile }
+    environment:
+      Api__BaseUrl: http://api:8080
+      ASPNETCORE_ENVIRONMENT: Production
+    depends_on: [api]
+
 volumes:
   health-db-data:
