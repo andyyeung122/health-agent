@@ -168,8 +168,8 @@ await HttpContext.SignInAsync(new ClaimsPrincipal(identity), props);
    returns `401` afterwards.
 6. Straight to the API without a valid Bearer token, `/bills` returns `401`; through the BFF without a session, `/api/bills` returns `401`.
 7. `asp_net_users.password_hash` holds hashes, not passwords.
-9. After signing up in the Compose stack, the welcome email for that address appears in Mailpit at `http://localhost:8025`.
-8. All tests pass locally and in CI (tag run), including the updated `stack` smoke test.
+8. After signing up in the Compose stack, the welcome email for that address appears in Mailpit at `http://localhost:8025`.
+9. All tests pass locally and in CI (tag run), including the updated `stack` smoke test.
 
 ## Changes to delivery
 
