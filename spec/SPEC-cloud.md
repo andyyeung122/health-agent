@@ -38,16 +38,18 @@ finds the next by name.
 | Region / layout | East US 2, one resource group `rg-health-agent-staging`, every resource tagged `app=health-agent`, `env=staging` |
 | Infrastructure as code | **Bicep** in `infra/`, deployed by hand with the Azure CLI (`az deployment group create`), previewed first with `what-if` |
 | Images | **Azure Container Registry**, Basic tier. CI pushes `webapi`, `webapi-migrator`, `healthportal`, `web`, each tagged with the **git commit SHA** (never `latest`) |
-| Compute | **Azure Container Apps** (Consumption plan) in one Container Apps environment, plus a Log Analytics workspace for logs. `migrate` is a **Container Apps Job** (manual trigger) |
+| Compute | **Azure Container Apps** (Consumption plan, **min replicas 0**: scale to zero when idle, ~10–20 s cold start) in one Container Apps environment, plus a Log Analytics workspace for logs. `migrate` is a **Container Apps Job** (manual trigger) |
 | Database | **Azure Database for PostgreSQL Flexible Server**, Burstable **B1ms**, 32 GB storage, no high availability, **PostgreSQL 18**, the same major version as local, Compose and CI (Azure manages the minor version) |
 | Secrets | **Azure Key Vault** (RBAC mode) holds the DB admin password and the connection string. Container Apps read it through a **user-assigned managed identity**, as does `migrate`. |
 | CI → Azure sign-in | **OIDC**: a second user-assigned managed identity with a federated credential for this repo's `staging` GitHub environment. `azure/login@v3`; no client secret anywhere |
-| Cost guardrail | An Azure **budget** on the resource group with email alerts at 50 % and 100 % |
+| Cost guardrail | An Azure **budget** of **$1/month** on the resource group, emailing you at 50 % and 100 %, so any real spend is noticed within a day |
 | Tooling | Azure CLI (`winget install Microsoft.AzureCLI`) with its built-in Bicep |
 
-Free-tier note (from Microsoft's free-services page): a free account must **move to pay-as-you-go
-within 30 days** to keep the 12-month free services. Exact free amounts for PostgreSQL B1ms,
-Container Apps and ACR are confirmed in your portal during the plan, not assumed here.
+Cost goal: **$0**. Staging lives inside the Azure free trial (30 days or the $200 credit,
+whichever ends first) and is deleted with `az group delete` before the trial ends; the trial is
+not upgraded to pay-as-you-go. Everything is chosen to sit inside free amounts (Container Apps
+scaled to zero, B1ms, ACR covered by the free account, Key Vault and Log Analytics at
+fractions of a cent), and the budget alert catches anything that doesn't.
 
 ## Commands
 
@@ -142,8 +144,10 @@ There is no new application code, so no new unit tests. Verification is:
    staging's bills at `http://localhost:5200/bills`. Changing a row locally shows on the public site.
 6. No secret is in git or GitHub. GitHub holds only 3 non-secret **variables** (client id, tenant id,
    subscription id) in its `staging` environment; the connection string exists only in Key Vault.
-7. The budget exists and its alert email reaches you (Azure's test notification).
+7. The $1 budget exists on the resource group. (If Azure doesn't offer budgets on a free-trial
+   subscription, this becomes a weekly Cost Management check instead, noted in the plan.)
 8. `az group delete` removes everything, and criterion 1 + one release rebuilds it.
+9. After a week of light use, Cost Management shows **$0.00** charged beyond free amounts / credit.
 
 ## Changes to delivery
 
@@ -165,12 +169,7 @@ There is no new application code, so no new unit tests. Verification is:
 
 ## Open Questions
 
-1. **Budget:** what monthly amount should alert you? (Suggested **$10**: ACR Basic is roughly $5/month,
-   the rest should fit free grants or cost cents.)
-2. **Free account upgrade:** have you moved the account to pay-as-you-go? Without it, 12-month free
-   services stop after the first 30 days.
-3. **Scale to zero:** let the apps scale to zero when idle (cheapest; the first request after a quiet
-   spell takes ~10–20 s), or keep 1 replica of each running (instant, uses more of the free grant)?
+None.
 
 ## Decisions
 
@@ -179,3 +178,7 @@ There is no new application code, so no new unit tests. Verification is:
 2. **PostgreSQL 18 everywhere** (local, Compose, CI, staging) for dev/prod parity. PG 18 has been
    generally available on Flexible Server since November 2025; East US 2 availability is confirmed
    with `az postgres flexible-server list-skus -l eastus2` before the first deploy.
+3. **$0 goal, trial only:** staging runs within the 30-day free trial and is deleted before it
+   ends; no pay-as-you-go upgrade. Budget alert at $1/month.
+4. **Scale to zero:** every Container App has min replicas 0; a cold start on the first visit is accepted.
+5. **ACR stays** (Basic): you confirmed the free account covers it. The budget alert is the check.
