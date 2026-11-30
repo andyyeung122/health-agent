@@ -53,14 +53,14 @@ job depends on the whole compose file.
 
 ### Checkpoint A: Full stack runs in containers
 - [x] Spec success criteria 1–6 pass locally
-- [ ] Review with you before anything is pushed to GitHub
+- [x] Review with you before anything is pushed to GitHub
 
 ### Phase 2: CI
-- [ ] D5: GitHub Actions workflow (`dotnet`, `web`, `stack` jobs)
-- [ ] D6: Fold the "Changes to foundation" into SPEC-foundation; mark delivery implemented
+- [x] D5: GitHub Actions workflow (`dotnet`, `web`, `stack` jobs)
+- [x] D6: Fold the "Changes to foundation" into SPEC-foundation; mark delivery implemented
 
 ### Checkpoint B: Delivery complete
-- [ ] Spec success criteria 7–8 pass on GitHub
+- [x] Spec success criteria 7–8 pass on GitHub
 - [ ] Review with you before the `cloud` spec
 
 ## Risks and Mitigations

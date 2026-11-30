@@ -12,6 +12,8 @@ Every later module builds on it.
 Browser ──► Next.js (SSR, :3000) ──► WebServer (:5100) ──► ApplicationServer (:5200) ──► PostgreSQL (:5432)
 ```
 
+(Since `delivery`, local Postgres is Compose's `db`, reached from your machine on port 5433.)
+
 Two pages:
 
 1. **`/` Dashboard** (rendered on the server, per request). A table of bills, one row per
@@ -48,10 +50,10 @@ static-vs-dynamic rendering difference in Next.js.
 ## Commands
 
 ```bash
-# one-time setup
-docker run --name health-pg -e POSTGRES_PASSWORD=postgres -p 5432:5432 -d postgres:18
-dotnet tool install --global dotnet-ef
-dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5432;Database=health_agent;Username=postgres;Password=postgres" --project ApplicationServer/WebAPI/WebAPI
+# one-time setup (updated by `delivery`: Compose db on host port 5433, local dotnet-ef manifest)
+docker compose up -d db
+dotnet tool restore
+dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5433;Database=health_agent;Username=postgres;Password=postgres" --project ApplicationServer/WebAPI/WebAPI
 dotnet ef database update --project ApplicationServer/WebAPI/WebAPI
 
 # dev: three terminals

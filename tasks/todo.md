@@ -120,13 +120,13 @@ not published.
 ## Checkpoint A: Full stack runs in containers
 - [x] Spec success criteria 1–6 pass locally
 - [x] All existing tests still green
-- [ ] Commit (local only), then review with you before anything is pushed
+- [x] Commit (local only), then review with you before anything is pushed
 
 ---
 
 ## Phase 2: CI
 
-### - [ ] D5: GitHub Actions workflow
+### - [x] D5: GitHub Actions workflow
 
 **Description:** `.github/workflows/ci.yml`, triggered by `push: tags: ['v*']` and
 `workflow_dispatch`. Jobs: `dotnet` (setup .NET 10, `dotnet tool restore`, test both
@@ -148,7 +148,7 @@ solutions), `web` (setup Node 26, `npm ci`, lint, test, build), `stack` (needs b
 
 ---
 
-### - [ ] D6: Fold changes into SPEC-foundation; mark delivery implemented
+### - [x] D6: Fold changes into SPEC-foundation; mark delivery implemented
 
 **Description:** Apply the spec's "Changes to foundation" section to `SPEC-foundation.md`:
 `dotnet tool restore`, `docker compose up -d db`, standalone output. Mark `SPEC-delivery.md`
@@ -168,5 +168,5 @@ implemented.
 ---
 
 ## Checkpoint B: Delivery complete
-- [ ] Spec success criteria 7–8 pass on GitHub
+- [x] Spec success criteria 7–8 pass on GitHub
 - [ ] Review with you before the `cloud` spec

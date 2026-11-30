@@ -1,6 +1,6 @@
 # Spec: delivery — V1
 
-Status: APPROVED 2026-11-29
+Status: IMPLEMENTED 2026-11-30 (all 8 success criteria verified; CI green on tag `v0.1.1`)
 Module id: `delivery` (see [capability-map.md](capability-map.md)) · Depends on: `foundation` (implemented)
 
 ## Objective
@@ -186,7 +186,7 @@ This module adds no application logic, so it adds no unit tests. Its checks are:
   migration recreates.
 - `web/next.config.ts` gains `output: "standalone"`.
 
-`SPEC-foundation.md` is updated with these once `delivery` ships.
+Applied to `SPEC-foundation.md` on 2026-11-30.
 
 ## Out of Scope (Deferred)
 
