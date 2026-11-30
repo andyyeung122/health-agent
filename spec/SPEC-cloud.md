@@ -1,6 +1,6 @@
 # Spec: cloud — V1
 
-Status: DRAFT (awaiting approval)
+Status: APPROVED 2026-11-30
 Module id: `cloud` (see [capability-map.md](capability-map.md)) · Depends on: `delivery` (implemented)
 
 ## Objective

@@ -1,172 +1,177 @@
-# Tasks: delivery
+# Tasks: cloud
 
-Source: [spec/SPEC-delivery.md](../spec/SPEC-delivery.md) · Plan: [tasks/plan.md](plan.md)
+Source: [spec/SPEC-cloud.md](../spec/SPEC-cloud.md) · Plan: [tasks/plan.md](plan.md)
 
-Done means: acceptance criteria met, the task's verification passes, the existing tests still
-pass (`dotnet test` for both solutions, `npm test --prefix web`), and the work is committed.
-Nothing is pushed to GitHub without asking first.
+Done means: acceptance criteria met, verification passes, existing tests still pass, work
+committed. Every `az deployment group create`, push, GitHub setting and `az group delete`
+is confirmed with you first. Steps marked **(you)** need your browser or an interactive
+sign-in. Type those as `! <command>` so the output lands in the conversation.
 
 ---
 
-## Phase 1: Images and Compose
+## Phase 1: Shared services and data
 
-### - [x] D0: Local tool manifest for dotnet-ef, and `.dockerignore`
+### - [ ] C0: Preflight (no resources created)
 
-**Description:** Pin `dotnet-ef` 10.0.15 in a repo-local tool manifest, so CI and Docker use the
-same version as you, and remove the global install. Add a root `.dockerignore`.
+**Description:** Install the Azure CLI, sign in, and check every assumption that could block or
+cost money before anything exists.
 
 **Acceptance criteria:**
-- [ ] `.config/dotnet-tools.json` pins `dotnet-ef` 10.0.15. `dotnet tool restore` then `dotnet ef --version` works from the repo root, and the global tool is uninstalled.
-- [ ] `.dockerignore` excludes `**/bin`, `**/obj`, `**/node_modules`, `**/.next`, `.git`, `**/.env*` (except `.env.example`), `.playwright-mcp`, `**/TestResults`.
+- [ ] `az version` works; `az account show` shows the free-trial subscription.
+- [ ] Trial end date recorded here: `____` (portal → Subscriptions). Enough days left to finish C1–C6.
+- [ ] Providers registered: `Microsoft.App`, `Microsoft.OperationalInsights`, `Microsoft.ContainerRegistry`,
+      `Microsoft.KeyVault`, `Microsoft.DBforPostgreSQL`, `Microsoft.ManagedIdentity`, `Microsoft.Consumption`.
+- [ ] PostgreSQL 18 on `Standard_B1ms` is offered in `eastus2`.
+- [ ] Whether a budget can be created on this subscription is known; if not, the weekly-check fallback is noted.
+- [ ] Your public IP is noted for the DB firewall.
 
 **Verification:**
-- [ ] `dotnet ef migrations list --project ApplicationServer/WebAPI/WebAPI` shows `InitialCreate`
+- [ ] **(you)** `! winget install Microsoft.AzureCLI` and `! az login`
+- [ ] `az postgres flexible-server list-skus -l eastus2` lists version 18 for B1ms
 
-**Dependencies:** None
-**Files:** `.config/dotnet-tools.json`, `.dockerignore`
-**Scope:** XS
+**Dependencies:** None · **Files:** `tasks/todo.md` (records) · **Scope:** XS
 
 ---
 
-### - [x] D1: WebAPI Dockerfile (runtime + migration bundle)
+### - [ ] C1: Bicep: Log Analytics, ACR, Key Vault, identities, budget
 
-**Description:** Multi-stage `ApplicationServer/WebAPI/Dockerfile`. A `build` stage restores
-(cached layer) and publishes. A `runtime` target runs the API as the non-root `app` user on
-port 8080. A `migrator` target contains only the EF migration bundle (`efbundle`), built with
-`dotnet ef migrations bundle --self-contained`.
+**Description:** Create `infra/main.bicep` and `infra/main.bicepparam` with the shared
+services: Log Analytics workspace, ACR Basic (admin user off), Key Vault (RBAC), `id-apps` and
+`id-deploy` with their role assignments and federated credential, your Key Vault Secrets User
+role, and the $1 budget (or skip per C0).
 
 **Acceptance criteria:**
-- [ ] `docker build -f ApplicationServer/WebAPI/Dockerfile --target runtime .` and `--target migrator .` both succeed from the repo root.
-- [ ] The runtime image runs as `app`, and its file listing contains no `.env*`, `bin/`/`obj/` source folders or test projects.
-- [ ] Changing only a `.cs` file and rebuilding reuses the cached `dotnet restore` layer.
+- [ ] `az bicep build -f infra/main.bicep` has no errors or linter warnings.
+- [ ] `what-if` lists only the expected resources; after `create` (you approve), a second `what-if` shows no changes.
+- [ ] Every resource is tagged `app=health-agent`, `env=staging`.
+- [ ] `id-deploy` has no role outside this resource group.
 
 **Verification:**
-- [ ] `docker run --rm --entrypoint whoami <runtime image>` → `app`
-- [ ] Rebuild output after touching `Program.cs` shows `CACHED` for the restore step
+- [ ] `az resource list -g rg-health-agent-staging -o table`
+- [ ] `az role assignment list --assignee <id-deploy principal> --all -o table`
 
-**Dependencies:** D0
-**Files:** `ApplicationServer/WebAPI/Dockerfile`
-**Scope:** S
+**Dependencies:** C0 · **Files:** `infra/main.bicep`, `infra/main.bicepparam` · **Scope:** M
 
 ---
 
-### - [x] D2: Compose `db` + `migrate` + `api`; retire `health-pg`
+### - [ ] C2: Bicep: PostgreSQL 18, firewall, Key Vault secrets
 
-**Description:** Create `compose.yaml` with `db` (`postgres:18.7`, named volume
-`health-db-data`, `pg_isready` healthcheck, published on host port 5433), `migrate` (the `migrator`
-target, runs once after `db` is healthy), and `api` (the `runtime` target, starts after
-`migrate` completes, not published). Remove the old `health-pg` container first.
+**Description:** Add the Flexible Server (B1ms, 32 GB, PG 18, no HA), database `health_agent`,
+firewall rules (Azure services + your IP), and Key Vault secrets `db-admin-password` and
+`db-connection` (with `SSL Mode=Require`).
 
 **Acceptance criteria:**
-- [ ] From an empty volume, `docker compose up -d --build api` runs `migrate`, which exits 0, and the `bills` table has 4 rows.
-- [ ] `api` serves `GET /bills` on the Compose network (checked with a throwaway curl container); port 5200/8080 is not published to the host.
-- [ ] `docker compose down` + `up` keeps a changed row; `down -v` resets to the seed.
+- [ ] `create` (you approve, typing the password at the prompt) succeeds; re-run shows no changes.
+- [ ] `psql` from your machine with `sslmode=require` connects; `select version()` shows 18.x.
+- [ ] The password appears nowhere but Key Vault (not in git, the param file or the deployment history).
 
 **Verification:**
-- [ ] `docker compose ps -a` shows `migrate` "Exited (0)"
-- [ ] `docker run --rm --network health-agent_default curlimages/curl -s http://api:8080/bills`
-- [ ] Foundation dev loop with Compose's db: `dotnet run --project ApplicationServer/WebAPI/WebAPI` (user-secrets point at localhost:5433) → `curl localhost:5200/bills`
-- [ ] Note whether `docker compose up --wait` tolerates the exited `migrate` container (plan risk #1)
+- [ ] `az keyvault secret show --vault-name <vault> -n db-connection --query value -o tsv` returns a full connection string
+- [ ] `az deployment group show ... --query properties.parameters` shows the password as SecureString, without its value
 
-**Dependencies:** D1
-**Files:** `compose.yaml`
-**Scope:** S
+**Dependencies:** C1 · **Files:** `infra/main.bicep`, `infra/main.bicepparam` · **Scope:** S
 
 ---
 
-### - [x] D3: HealthPortal Dockerfile + Compose `portal`
+## Checkpoint A: data layer in Azure
+- [ ] C0–C2 criteria met; `what-if` clean
+- [ ] Review with you
 
-**Description:** Multi-stage `WebServer/HealthPortal/Dockerfile` (same pattern as WebAPI, no
-bundle). Add a `portal` service with `Api__BaseUrl=http://api:8080`, `Production` environment,
-not published.
+---
+
+## Phase 2: App running in Azure
+
+### - [ ] C3: First image push + Container Apps
+
+**Description:** Push the 4 images from your machine to ACR, tagged with `git rev-parse HEAD`
+(`az acr login`). Add to Bicep: the Container Apps environment (Log Analytics), `api` and
+`portal` (internal ingress, target port 8080, `/health` probes), `web` (external ingress, port
+3000), and the `migrate` job (manual trigger). All use `id-apps`, Key Vault secret references
+for `ConnectionStrings__Default`, and min replicas 0. Then start the job by hand.
 
 **Acceptance criteria:**
-- [ ] `portal` returns the same JSON for `/api/bills` as `api` returns for `/bills` (on the Compose network).
-- [ ] With `api` stopped, `portal` returns 502.
-- [ ] Runs as `app`.
+- [ ] `create` (you approve) succeeds; the `migrate` execution **Succeeded** and staging's `bills` has 4 rows.
+- [ ] The `web` HTTPS URL shows the 4 seeded bills (after a cold start).
+- [ ] `api` and `portal` have no external FQDN; requests to them from your machine fail.
+- [ ] `portal` reaches `api` and `web` reaches `portal` by app name (or by the FQDN fallback in the plan).
 
 **Verification:**
-- [ ] Throwaway curl container: `http://portal:8080/api/bills` vs `http://api:8080/bills`
-- [ ] `docker compose stop api` → curl portal → 502; `docker compose start api`
+- [ ] `az containerapp job execution list -g ... -n migrate -o table`
+- [ ] `curl https://<web-fqdn>` contains "Northgate Imaging"
+- [ ] `az containerapp show -n api ... --query properties.configuration.ingress.external` → `false`
 
-**Dependencies:** D2
-**Files:** `WebServer/HealthPortal/Dockerfile`, `compose.yaml`
-**Scope:** S
+**Dependencies:** C2 · **Files:** `infra/main.bicep`, `infra/main.bicepparam` · **Scope:** M
 
 ---
 
-### - [x] D4: Next.js standalone Dockerfile + Compose `web`
+## Checkpoint B: staging works, deployed by hand
+- [ ] Spec criteria 1 and 3 pass
+- [ ] Review with you
 
-**Description:** Set `output: "standalone"` in `web/next.config.ts`. Write a multi-stage
-`web/Dockerfile` (`node:26-alpine`: deps → build → runtime with `.next/standalone`,
-`.next/static` and `public/`), running as the image's non-root `node` user. Add a `web` service
-(`BFF_URL=http://portal:8080`, published on 3000, healthcheck `wget -qO- localhost:3000/about`).
+---
+
+## Phase 3: Releases from CI
+
+### - [ ] C4: GitHub `staging` environment + `deploy` job
+
+**Description:** **(you)** In GitHub, create environment `staging` with yourself as required reviewer,
+deployment branches/tags limited to `main` and `v*`, and 3 environment **variables**:
+`AZURE_CLIENT_ID` (`id-deploy`), `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`. Add a `deploy` job
+to `ci.yml`: `needs: stack`, `environment: staging`, `permissions: id-token: write, contents: read`,
+`if:` tag or `main`. Steps: `azure/login@v3` → `az acr login` → build + push 4 images (SHA tag)
+→ update and start the `migrate` job, wait for Succeeded → update `api`, `portal`, `web` → curl
+the public URL with retries.
 
 **Acceptance criteria:**
-- [ ] `docker compose up --build --wait` from an empty volume → `http://localhost:3000` shows the 4 bills, styled; `/about` works.
-- [ ] Only ports 3000 and 5433 are published (`docker compose ps`).
-- [ ] `npm run dev --prefix web` and `npm run build --prefix web` still work outside Docker.
+- [ ] Tag `v0.2.0` (pushes confirmed with you): `deploy` waits for your approval, then goes green; ACR has the SHA-tagged images.
+- [ ] A manual run on a branch other than `main` skips `deploy`.
+- [ ] `actionlint` clean.
 
 **Verification:**
-- [ ] Spec success criteria 1–5 walked through
-- [ ] Browser screenshot of the containerized dashboard
+- [ ] Run history via the GitHub API; `az acr repository show-tags -n <acr> --repository webapi`
 
-**Dependencies:** D3
-**Files:** `web/next.config.ts`, `web/Dockerfile`, `compose.yaml`
-**Scope:** S
+**Dependencies:** C3 · **Files:** `.github/workflows/ci.yml` · **Scope:** M
 
 ---
 
-## Checkpoint A: Full stack runs in containers
-- [x] Spec success criteria 1–6 pass locally
-- [x] All existing tests still green
-- [x] Commit (local only), then review with you before anything is pushed
+### - [ ] C5: Local run against staging, cost check, docs
 
----
-
-## Phase 2: CI
-
-### - [x] D5: GitHub Actions workflow
-
-**Description:** `.github/workflows/ci.yml`, triggered by `push: tags: ['v*']` and
-`workflow_dispatch`. Jobs: `dotnet` (setup .NET 10, `dotnet tool restore`, test both
-solutions), `web` (setup Node 26, `npm ci`, lint, test, build), `stack` (needs both:
-`docker compose up --build --wait`, curl `localhost:3000` for "Northgate Imaging", always
-`docker compose down -v`).
+**Description:** Run the spec's local-against-staging commands. Check Cost Management. Record
+the operating commands (deploy infra, read the current `imageTag`, stop the DB, teardown) where
+the spec's Commands section points.
 
 **Acceptance criteria:**
-- [ ] A push to `main` does not start the workflow. **Run workflow** does, and so does pushing tag `v0.1.0`. All 3 jobs pass.
-- [ ] A deliberately failing test on a throwaway branch (workflow run by hand on that branch) makes the workflow fail. The branch is then deleted.
+- [ ] Local WebAPI with the Key Vault connection string returns staging's bills; a change made locally shows on the public site, then is reverted.
+- [ ] Cost Management shows $0.00 beyond the free amounts and credit (re-checked after a week: criterion 9).
+- [ ] `spec/SPEC-cloud.md` Commands match what actually worked.
 
 **Verification:**
-- [ ] GitHub → Actions run history shows the three runs above
-- [ ] (Each push and tag confirmed with you first)
+- [ ] `curl localhost:5200/bills` vs the public site
+- [ ] **(you)** screenshot or reading of Cost Management → Cost analysis
 
-**Dependencies:** D4 (and Checkpoint A review)
-**Files:** `.github/workflows/ci.yml`
-**Scope:** S
+**Dependencies:** C4 · **Files:** `spec/SPEC-cloud.md` · **Scope:** S
 
 ---
 
-### - [x] D6: Fold changes into SPEC-foundation; mark delivery implemented
+## Checkpoint C: cloud complete
+- [ ] Spec criteria 1–7 and 9 pass
+- [ ] Review with you
 
-**Description:** Apply the spec's "Changes to foundation" section to `SPEC-foundation.md`:
-`dotnet tool restore`, `docker compose up -d db`, standalone output. Mark `SPEC-delivery.md`
-implemented.
+---
+
+## Phase 4: Teardown drill
+
+### - [ ] C6: Delete and rebuild
+
+**Description:** With your go-ahead: `az group delete`, purge the soft-deleted Key Vault if its
+name would collide, recreate from Bicep (C1–C3 commands), and run one release. Then you decide:
+keep staging until the trial end date from C0, or delete it now.
 
 **Acceptance criteria:**
-- [ ] SPEC-foundation's Commands section has no `health-pg` and no global-tool install.
-- [ ] SPEC-delivery status reads implemented.
+- [ ] Rebuild + one release brings back the public dashboard (spec criterion 8).
+- [ ] The final teardown date is written down (before the trial ends).
 
 **Verification:**
-- [ ] `git grep -n "health-pg\|tool install --global" spec/` returns only historical mentions
+- [ ] `az group exists -n rg-health-agent-staging` → `false` after delete; dashboard back after rebuild
 
-**Dependencies:** D5
-**Files:** `spec/SPEC-foundation.md`, `spec/SPEC-delivery.md`
-**Scope:** XS
-
----
-
-## Checkpoint B: Delivery complete
-- [x] Spec success criteria 7–8 pass on GitHub
-- [ ] Review with you before the `cloud` spec
+**Dependencies:** Checkpoint C · **Files:** none (or Bicep fixes) · **Scope:** S
