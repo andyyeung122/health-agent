@@ -19,7 +19,7 @@ Generate the `AddIdentity` migration.
 
 **Acceptance criteria:**
 - [ ] The migration creates snake_case Identity tables (`asp_net_users`, …) and doesn't touch `bills`.
-- [ ] Integration test: a user created through `UserManager` is stored with a hash, never the plain password.
+- [ ] Integration test: a user created through `UserManager` is stored with a salted hash, never the plain password; two users with the same password get different hashes.
 
 **Verification:** `dotnet test --solution ApplicationServer/WebAPI/WebAPI.slnx`; read the migration; `dotnet ef database update` on the local db.
 
@@ -135,6 +135,7 @@ gains `RegisterAsync`, `GetTokenAsync` and `SignOutAsync`.
 - [ ] Unit (Moq `IApiClient`): sign-in success signs in with the token stored; a WebAPI `401` → generic `401`; sign-up `409` passes through.
 - [ ] Cookie lifetime equals the token's `expiresAt`.
 - [ ] Unit: sign-out calls `SignOutAsync` with the stored token and clears the cookie; if WebAPI throws, the cookie is still cleared.
+- [ ] Sign-in stores a random CSRF token in the session; `/api/me` returns it.
 
 **Files:** `Program.cs`, `Controllers/AuthController.cs`, `ApiClient.cs`, `UnitTests/AuthControllerTests.cs`, `UnitTests/ApiClientTests.cs` · **Scope:** M
 
@@ -152,6 +153,7 @@ forwarding test).
 - [ ] sign-in → `/api/me` `200` → sign-out → `/api/me` `401`.
 - [ ] With a session, the request to WebAPI carries the session's token (stub handler asserts the header).
 - [ ] With the lifetime shortened to 1 minute, `/api/me` returns `401` after it passes (criterion 5).
+- [ ] CSRF filter on signed-in mutations: missing or wrong `X-CSRF-Token` → `403` (session still active); correct → allowed.
 
 **Files:** `BearerTokenHandler.cs`, `Program.cs`, `Controllers/BillsController.cs`, `HealthPortal.IntegrationTests/*` (new, + slnx) · **Scope:** M
 
@@ -180,7 +182,7 @@ forwarding test).
 **Description:** `proxy.ts`: no cookie on `/` → redirect `/sign-in`; a cookie on `/sign-in` or `/sign-up` →
 redirect `/`. The decision is a pure function, unit-tested. `lib/session.ts` `getCurrentUser()` forwards the
 cookie to `/api/me` and redirects on `401`. The header shows the email + a sign-out button inside `<Suspense>`.
-`getBills()` forwards the cookie.
+`getBills()` forwards the cookie. The sign-out form carries the CSRF token from `getCurrentUser()` in a hidden field, and the `signOut` action sends it as `X-CSRF-Token`.
 
 **Acceptance criteria:**
 - [ ] Vitest: the redirect decision covers every path (`/`, `/about`, `/sign-in`, `/sign-up`, with and without a cookie).

@@ -1,6 +1,6 @@
 # Spec: identity — V1
 
-Status: APPROVED 2026-11-30 · AMENDED 2026-11-30 (server-side session records), awaiting re-approval
+Status: APPROVED 2026-11-30 · AMENDED 2026-11-30 (session records, CSRF token, password hashing made explicit), awaiting re-approval
 Module id: `identity` (see [capability-map.md](capability-map.md)) · Depends on: `foundation` (implemented)
 
 ## Objective
@@ -46,6 +46,7 @@ Every page load
 - **Every session is a row in PostgreSQL** (`user_sessions`): created at sign-in, stamped at sign-out. The JWT carries the row's id as `sid`, and WebAPI rejects a token whose session is signed out, so sign-out takes effect immediately. The table stores **no cookie or token**, only ids and timestamps.
 - **Only WebAPI holds the JWT signing key.** It both issues and validates tokens, so the BFF
   never needs it.
+- **CSRF token after sign-in:** the BFF creates a random token per session (kept inside the encrypted cookie), hands it to the Next.js server via `/api/me`, and Next.js renders it into signed-in forms. Server Actions send it back as `X-CSRF-Token`; the BFF rejects signed-in mutations without it. This sits on top of Next.js's own Server Action protection (POST-only + `Origin` must match `Host`) and `SameSite=Lax`.
 - **The welcome email is best-effort:** if EmailAPI or SMTP is down, sign-up still succeeds and the failure is logged.
 
 ## Contracts
@@ -78,7 +79,8 @@ HealthPortal (called only by the Next.js server):
 | `POST /api/auth/sign-up` | none | Register via WebAPI, then sign in as below. Errors pass through as ProblemDetails (`400`/`409`). |
 | `POST /api/auth/sign-in` | none | Get a token from WebAPI; on success `Set-Cookie: ha_session=…`; on failure `401` "Email or password is incorrect." |
 | `POST /api/auth/sign-out` | cookie | Calls WebAPI `POST /auth/sign-out` with the stored JWT, then clears the cookie (`204`). The cookie is cleared even if WebAPI is unreachable. |
-| `GET /api/me` | cookie | `200 { email }` · `401` |
+| `GET /api/me` | cookie | `200 { email, csrfToken }` · `401`. Called only server-side by Next.js; `csrfToken` is rendered into signed-in forms. |
+| *every signed-in `POST`/`PUT`/`PATCH`/`DELETE`* | cookie + `X-CSRF-Token` | `403` unless the header matches the session's CSRF token (constant-time compare). Applies to sign-out now and to every later mutation (uploads, payments). |
 | `GET /api/bills` | **cookie (new)** | Forwards the stored JWT; `401` without a valid session (never a redirect: the BFF is an API). |
 
 JWT: HMAC-SHA256, issuer `health-agent-api`, audience `health-agent-api`, claims `sub` (user id)
@@ -100,7 +102,7 @@ A token is accepted only if its signature, issuer, audience and lifetime are val
 
 Accounts: ASP.NET Core Identity on the existing `AppDbContext` (snake_case tables via the
 naming convention), added by one migration. Password rules: **minimum 12 characters, no
-composition rules** (NIST SP 800-63B). Lockout: 5 failed attempts → locked 5 minutes. Emails
+composition rules** (NIST SP 800-63B). Passwords are hashed by Identity's default **IdentityV3 hasher: PBKDF2 with a unique random salt per password** (100,000 iterations by default), the salt stored inside `password_hash`; no custom or weaker hasher. Lockout: 5 failed attempts → locked 5 minutes. Emails
 are unique and case-insensitive.
 
 ## Tech Stack
@@ -186,7 +188,7 @@ await HttpContext.SignInAsync(new ClaimsPrincipal(identity), props);
   - a 12-character password is accepted and an 11-character one gets `400`; a duplicate email gets `409`, case-insensitively;
   - a wrong password gets `401`; after 5 failures even the right password gets `401` until the lockout ends;
   - `/bills` gets `401` with no token, an expired token, a token signed with another key, or the wrong audience;
-  - the stored password is a hash, never the plain text;
+  - the stored password is a salted hash, never the plain text: two users with the same password get different `password_hash` values, and each starts with the IdentityV3 format marker;
   - a token creates one `user_sessions` row with `signed_in_at`/`expires_at` and a null `signed_out_at`; a failed sign-in creates none;
   - `/auth/sign-out` sets `signed_out_at`, and the same token then gets `401` on `/me` and `/bills`; signing out twice is harmless;
   - a token whose `sid` belongs to another user gets `401`.
@@ -199,14 +201,15 @@ await HttpContext.SignInAsync(new ClaimsPrincipal(identity), props);
   Mailpit container; Mailpit's API shows one message with the right recipient and subject.
 - **HealthPortal:**
   - unit tests (Moq on `IApiClient`): a successful sign-in sets the cookie; a WebAPI `401` becomes the generic `401`; `BearerTokenHandler` adds the header;
-  - new integration tests (WebApplicationFactory): `/api/bills` without a cookie gets `401`, not a redirect; sign-in → `/api/me` → sign-out → `/api/me` gets `401`.
-- **web (Vitest):** the sign-in and sign-up forms show field labels and server errors; the decision logic in `proxy.ts` (which paths redirect where) is tested as a pure function.
+  - new integration tests (WebApplicationFactory): `/api/bills` without a cookie gets `401`, not a redirect; sign-in → `/api/me` → sign-out → `/api/me` gets `401`;
+  - CSRF: sign-out with no `X-CSRF-Token` or a wrong one gets `403` and the session stays active; the right token gets `204`; two sessions get different tokens.
+- **web (Vitest):** the sign-in and sign-up forms show field labels and server errors; the sign-out form carries the CSRF token in a hidden field; the decision logic in `proxy.ts` (which paths redirect where) is tested as a pure function.
 - **CI `stack` job (changed, see below):** the smoke test signs up and reads bills through the
   whole stack, and finds the welcome email in Mailpit.
 
 ## Boundaries
 
-- **Always:** keep the JWT server-side (inside the encrypted cookie, never in JS, localStorage
+- **Always:** require the session's CSRF token on every signed-in BFF mutation; keep the JWT server-side (inside the encrypted cookie, never in JS, localStorage
   or a non-HttpOnly cookie); use one generic sign-in error; validate issuer, audience, lifetime
   and signature on every WebAPI request; keep `/health` anonymous; keep EmailAPI unpublished
   (internal network only).
@@ -230,12 +233,13 @@ await HttpContext.SignInAsync(new ClaimsPrincipal(identity), props);
 5. The session ends after its lifetime: with the lifetime set to 1 minute in a test, `/api/me`
    returns `401` afterwards.
 6. Straight to WebAPI without a valid Bearer token, `/bills` returns `401`; through the BFF without a session, `/api/bills` returns `401`.
-7. `asp_net_users.password_hash` holds hashes, not passwords.
+7. `asp_net_users.password_hash` holds salted hashes: two accounts with the same password have different values.
 8. After signing up in the Compose stack, the welcome email for that address appears in Mailpit
    at `http://localhost:8025`. With EmailAPI stopped, sign-up still works.
 9. EmailAPI isn't reachable from the host (`docker compose ps` publishes only 3000, 5433 and 8025).
 10. After signing in, `SELECT * FROM user_sessions` shows a row for that user with `signed_in_at` set; after signing out, the same row has `signed_out_at` set, and replaying the old cookie (copied before sign-out) gets `401` from `/api/me`.
-11. All tests pass locally and in CI (tag run), including the updated `stack` smoke test.
+11. A sign-out `POST` to the BFF with a valid cookie but no or a wrong `X-CSRF-Token` is refused (`403`) and the session stays active.
+12. All tests pass locally and in CI (tag run), including the updated `stack` smoke test.
 
 ## Changes to delivery
 
@@ -280,7 +284,9 @@ await HttpContext.SignInAsync(new ClaimsPrincipal(identity), props);
    internal; internal ingress in `cloud`), and its endpoints are template-only. Token-based
    service-to-service auth (e.g. managed identity) is a `cloud` delta item.
 3. **Server-side session records:** each sign-in is a `user_sessions` row (user id, signed-in, signed-out, expiry) that WebAPI checks on every request. The cookie stays the browser's credential; the database never holds it.
-4. **Sign-up may reveal an existing email** (`409 "An account with this email already exists"`);
+4. **CSRF token per session** (synchronizer token pattern) for every signed-in BFF mutation, on top of Next.js's built-in Server Action origin check.
+5. **Passwords:** Identity's default salted PBKDF2 hasher (IdentityV3), proven by tests.
+6. **Sign-up may reveal an existing email** (`409 "An account with this email already exists"`);
    sign-in never does.
 
 ## Open Questions
