@@ -14,6 +14,7 @@ User stories:
 - As a user, I sign in, see my email in the header, and sign out from any page.
 - As a visitor who isn't signed in, opening `/` sends me to `/sign-in`; `/about` stays open.
 - As a user, after an hour my session ends and I sign in again.
+- As a new user, I get a welcome email after signing up (locally it lands in Mailpit's web inbox).
 
 Bills don't get owners yet: every signed-in user sees the 4 seeded bills until `bills`.
 
@@ -77,6 +78,7 @@ are unique and case-insensitive.
 | Layer | Additions |
 |---|---|
 | WebAPI | `Microsoft.AspNetCore.Identity.EntityFrameworkCore` 10.x, `Microsoft.AspNetCore.Authentication.JwtBearer` 10.x |
+| WebAPI email | **MailKit** (SMTP; Microsoft recommends it over `System.Net.Mail.SmtpClient` for new code) behind `IEmailSender`. Locally and in CI it sends to **Mailpit**; the real provider is chosen in the `cloud` delta |
 | HealthPortal | Built-in cookie authentication (no new package); Data Protection keys persisted to a Compose volume |
 | Next.js | `proxy.ts` (this version's renamed middleware) for the quick cookie check; a data-access-layer `getCurrentUser()` behind `<Suspense>` for the real check; Server Actions + `useActionState` for the forms |
 
@@ -97,6 +99,8 @@ ApplicationServer/WebAPI/WebAPI/
   Controllers/AuthController.cs        → register, token
   Controllers/MeController.cs          → GET /me
   Auth/TokenService.cs                 → creates JWTs (ITokenService for tests)
+  Email/IEmailSender.cs                → the email service seam (Moq in unit tests)
+  Email/SmtpEmailSender.cs             → MailKit; host/port/TLS/credentials from config Email:*`n  Email/WelcomeEmail.cs                → subject + plain-text body
   Data/AppDbContext.cs                 → becomes IdentityDbContext<AppUser>
 ApplicationServer/WebAPI/WebAPI.IntegrationTests/
   AuthTests.cs, MeTests.cs             → real Postgres via the existing PostgresFixture
@@ -132,7 +136,8 @@ await HttpContext.SignInAsync(new ClaimsPrincipal(identity), props);
   - a wrong password gets `401`; after 5 failures even the right password gets `401` until the lockout ends;
   - `/bills` gets `401` with no token, an expired token, a token signed with another key, or the wrong audience;
   - the stored password is a hash, never the plain text.
-- **WebAPI unit tests:** `TokenService` claims, expiry, issuer and audience.
+- **WebAPI unit tests:** TokenService claims, expiry, issuer and audience. Registration sends exactly one welcome email (Moq on IEmailSender); a send failure is logged and **does not** fail the sign-up.
+- **Email integration test:** SmtpEmailSender sends to a Mailpit container (Testcontainers); Mailpit's API shows the message with the right recipient and subject.
 - **HealthPortal:**
   - unit tests (Moq on `IApiClient`): a successful sign-in sets the cookie; an API `401` becomes the generic `401`; `BearerTokenHandler` adds the header;
   - new integration tests (WebApplicationFactory): `/api/bills` without a cookie gets `401`, not a redirect; sign-in → `/api/me` → sign-out → `/api/me` gets `401`.
@@ -163,11 +168,12 @@ await HttpContext.SignInAsync(new ClaimsPrincipal(identity), props);
    returns `401` afterwards.
 6. Straight to the API without a valid Bearer token, `/bills` returns `401`; through the BFF without a session, `/api/bills` returns `401`.
 7. `asp_net_users.password_hash` holds hashes, not passwords.
+9. After signing up in the Compose stack, the welcome email for that address appears in Mailpit at `http://localhost:8025`.
 8. All tests pass locally and in CI (tag run), including the updated `stack` smoke test.
 
 ## Changes to delivery
 
-- `compose.yaml`: `api` gets `Jwt__SigningKey: ${JWT_SIGNING_KEY:-<local-dev-only default>}`;
+- `compose.yaml`: new `mail` service (`axllent/mailpit`, pinned version) with its web inbox published on **8025** (SMTP 1025 stays internal); `api` gets `Email__Host=mail`, `Email__Port=1025` and `Jwt__SigningKey: ${JWT_SIGNING_KEY:-<local-dev-only default>}`;
   `portal` gets a named volume for its Data Protection keys.
 - CI `stack` job: `/` now redirects, so the smoke test becomes:
   - `web`: `/sign-in` returns `200`, and `/` without a cookie redirects to `/sign-in`;
@@ -176,7 +182,8 @@ await HttpContext.SignInAsync(new ClaimsPrincipal(identity), props);
 
 ## Out of Scope (Deferred)
 
-- Email verification and password reset (they need an email service; see Open Questions).
+- Email verification and password reset: a later delta, now that the email service exists.
+- A real email provider (e.g. Azure Communication Services Email, or Outlook via OAuth2) → the `cloud` delta. Personal Outlook.com requires OAuth2 for SMTP since September 2024.
 - Sliding sessions / refresh tokens: one fixed hour for V1.
 - Multi-factor authentication; passkeys.
 - External sign-in (Google, Microsoft Entra ID / External ID).
@@ -185,16 +192,14 @@ await HttpContext.SignInAsync(new ClaimsPrincipal(identity), props);
 - Roles and authorization rules (e.g. an advocate/admin role): with `bills` or later.
 - Account deletion and changing email or password.
 
+## Decisions
+
+1. **Email service now:** `IEmailSender` + MailKit inside WebAPI (`ApplicationServer/WebAPI/WebAPI/Email/`,
+   the only app that sends mail), Mailpit locally and in CI, and a welcome email on sign-up as its first
+   real use. Verification and reset come later on top of it.
+2. **Sign-up may reveal an existing email** (`409 "An account with this email already exists"`);
+   sign-in never does.
+
 ## Open Questions
 
-1. **Email service:** you said "include an email service under ApplicationServer and defer them."
-   I read it two ways; which one do you mean?
-   - **(a) Decide the location only.** Email verification and password reset are deferred, and the
-     spec records that their email service will live under `ApplicationServer/` when it's built.
-     Nothing is built now. *(My recommendation: nothing in identity V1 would send email yet.)*
-   - **(b) Build the plumbing now.** Identity V1 adds an `IEmailSender` service under
-     `ApplicationServer/`, plus Mailpit (a local fake mail inbox) in Compose. Nothing calls it
-     until a later delta adds verification and reset.
-2. **Sign-up and existing emails:** `409 "An account with this email already exists"` is friendly,
-   but it reveals that the address is registered. Sign-in never reveals this. The fully private
-   alternative needs email verification, which is deferred. OK to accept the `409` for V1?
+None.
