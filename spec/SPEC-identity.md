@@ -1,6 +1,6 @@
 # Spec: identity — V1
 
-Status: APPROVED 2026-11-30 · AMENDED 2026-11-30 (session records, CSRF token, explicit password hashing, email MFA with 30-day trusted devices), awaiting re-approval
+Status: APPROVED 2026-11-30 (re-approved with session records, CSRF token, explicit password hashing and email MFA)
 Module id: `identity` (see [capability-map.md](capability-map.md)) · Depends on: `foundation` (implemented)
 
 ## Objective

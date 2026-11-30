@@ -29,7 +29,7 @@ Build order: foundation → delivery → identity → logging → bills → paym
 app module is built and tested locally (Docker Compose + CI) first, then deployed to Azure
 once. Local stand-ins for cloud services, e.g. Azurite for blob storage in `bills`.)
 (Amended 2026-11-30: added `logging` after `identity`: shared library, alerts via EmailAPI,
-recipients listed in config. Azure's own alerting (Application Insights + action group) can
+recipients listed in config. Approved. Azure's own alerting (Application Insights + action group) can
 be added alongside it in `cloud`.)
 
 `cloud`'s spec was approved before the reorder (spec/SPEC-cloud.md, plan in
