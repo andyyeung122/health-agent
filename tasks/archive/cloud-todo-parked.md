@@ -1,6 +1,8 @@
+> Parked 2026-11-30: `cloud` now comes after `payments` (see spec/capability-map.md). Not started; nothing was created in Azure. Revisit with a delta for identity/bills/payments resources.
+
 # Tasks: cloud
 
-Source: [spec/SPEC-cloud.md](../spec/SPEC-cloud.md) · Plan: [tasks/plan.md](plan.md)
+Source: [spec/SPEC-cloud.md](../../spec/SPEC-cloud.md) · Plan: [cloud-plan-parked.md](cloud-plan-parked.md)
 
 Done means: acceptance criteria met, verification passes, existing tests still pass, work
 committed. Every `az deployment group create`, push, GitHub setting and `az group delete`

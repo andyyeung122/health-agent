@@ -1,7 +1,7 @@
 # Spec: cloud — V1
 
-Status: APPROVED 2026-11-30
-Module id: `cloud` (see [capability-map.md](capability-map.md)) · Depends on: `delivery` (implemented)
+Status: APPROVED 2026-11-30, PARKED (built after `payments`; needs a delta for identity/bills/payments resources first)
+Module id: `cloud` (see [capability-map.md](capability-map.md)) · Depends on: `delivery` (implemented); built after `payments`
 
 ## Objective
 

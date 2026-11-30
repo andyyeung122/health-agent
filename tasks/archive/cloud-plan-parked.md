@@ -1,8 +1,10 @@
+> Parked 2026-11-30: `cloud` now comes after `payments` (see spec/capability-map.md). Not started; nothing was created in Azure. Revisit with a delta for identity/bills/payments resources.
+
 # Implementation Plan: cloud
 
-Source spec: [spec/SPEC-cloud.md](../spec/SPEC-cloud.md)
-Task details: [tasks/todo.md](todo.md)
-Previous plans: [archive/](archive/)
+Source spec: [spec/SPEC-cloud.md](../../spec/SPEC-cloud.md)
+Task details: [cloud-todo-parked.md](cloud-todo-parked.md)
+Previous plans: this folder
 
 ## Overview
 

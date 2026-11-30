@@ -20,13 +20,17 @@ It uses only fake data. It is not a real HIPAA product.
 | identity   | Sign up, sign in, sign out. The BFF owns the session cookie; the API trusts only the BFF. | foundation |
 | bills      | Upload a bill (PDF/image) to blob storage, give bills an owner, record line items, change status (`uploaded → reviewing → negotiating → resolved`). The dashboard shows only your own bills. | identity |
 | payments   | Payment workflow on resolved bills: show the fee (20% of savings, capped at $300), get the user's consent, pay it (provider TBD in its spec, test mode only). | bills |
-| agent      | In-app AI agent: chat about your bills, extract line items from an uploaded bill, flag likely errors, explain charges, draft a dispute letter. Tool calls run against the user's own data only. | bills |
+| agent      | In-app AI agent: chat about your bills, extract line items from an uploaded bill, flag likely errors, explain charges, draft a dispute letter. Tool calls run against the user's own data only. Its Azure OpenAI resource joins the `cloud` Bicep. | bills, cloud |
 
-Build order: foundation → delivery → cloud → identity → bills → agent → payments
+Build order: foundation → delivery → identity → bills → payments → cloud → agent
 (Amended 2026-11-27: added `payments` last and the dashboard home page. Approved.)
+(Amended 2026-11-30: `cloud` moved after `payments`, and `agent` after `cloud`. Every
+app module is built and tested locally (Docker Compose + CI) first, then deployed to Azure
+once. Local stand-ins for cloud services, e.g. Azurite for blob storage in `bills`.)
 
-The skeleton gets deployed early on purpose. Each later module then ships through the
-same pipeline, so you practise DevOps with every module instead of once at the end.
+`cloud`'s spec was approved before the reorder (spec/SPEC-cloud.md, plan in
+tasks/archive/cloud-plan-parked.md). Before it is built, a delta adds whatever identity,
+bills and payments need in Azure (e.g. a storage account, their secrets).
 
 ## Cross-cutting rules (apply to every module spec)
 - Every backend feature ships with unit tests. A feature is not done until its tests pass.
