@@ -1,6 +1,6 @@
 # Spec: identity — V1
 
-Status: APPROVED 2026-11-30
+Status: APPROVED 2026-11-30 · AMENDED 2026-11-30 (server-side session records), awaiting re-approval
 Module id: `identity` (see [capability-map.md](capability-map.md)) · Depends on: `foundation` (implemented)
 
 ## Objective
@@ -15,6 +15,8 @@ User stories:
 - As a user, I sign in, see my email in the header, and sign out from any page.
 - As a visitor who isn't signed in, opening `/` sends me to `/sign-in`; `/about` stays open.
 - As a user, after an hour my session ends and I sign in again.
+- As the owner, I can query `user_sessions` to see when each user signed in and signed out.
+- As a user, once I sign out, my old session cookie is useless, even if someone copied it.
 - As a new user, I get a welcome email after signing up (locally it lands in Mailpit's web inbox).
 
 Bills don't get owners yet: every signed-in user sees the 4 seeded bills until `bills`.
@@ -41,6 +43,7 @@ Every page load
 - **The JWT never reaches the browser or JavaScript.** It lives only inside the BFF's encrypted cookie.
 - **One clock for both:** the cookie and the JWT expire together, 1 hour after sign-in, with no
   sliding renewal. Refresh tokens are deferred.
+- **Every session is a row in PostgreSQL** (`user_sessions`): created at sign-in, stamped at sign-out. The JWT carries the row's id as `sid`, and WebAPI rejects a token whose session is signed out, so sign-out takes effect immediately. The table stores **no cookie or token**, only ids and timestamps.
 - **Only WebAPI holds the JWT signing key.** It both issues and validates tokens, so the BFF
   never needs it.
 - **The welcome email is best-effort:** if EmailAPI or SMTP is down, sign-up still succeeds and the failure is logged.
@@ -52,7 +55,8 @@ WebAPI (internal, called only by the BFF):
 | Endpoint | Auth | Request → Response |
 |---|---|---|
 | `POST /auth/register` | none | `{ email, password }` → `201` · `400` ValidationProblem (password rules) · `409` email already registered. On `201`, asks EmailAPI for the welcome email. |
-| `POST /auth/token` | none | `{ email, password }` → `200 { accessToken, expiresAt }` · `401` (wrong email, wrong password, or locked out: one generic response) |
+| `POST /auth/token` | none | `{ email, password }` → `200 { accessToken, expiresAt }` and a new `user_sessions` row · `401` (wrong email, wrong password, or locked out: one generic response; no row) |
+| `POST /auth/sign-out` | Bearer | → `204`; sets `signed_out_at` on the token's session (idempotent) |
 | `GET /me` | Bearer | → `200 { id, email }` |
 | `GET /bills` | **Bearer (new)** | unchanged response; `401` without a valid token |
 | `GET /health` | none | unchanged |
@@ -73,13 +77,26 @@ HealthPortal (called only by the Next.js server):
 |---|---|---|
 | `POST /api/auth/sign-up` | none | Register via WebAPI, then sign in as below. Errors pass through as ProblemDetails (`400`/`409`). |
 | `POST /api/auth/sign-in` | none | Get a token from WebAPI; on success `Set-Cookie: ha_session=…`; on failure `401` "Email or password is incorrect." |
-| `POST /api/auth/sign-out` | cookie | Clears the cookie (`204`). |
+| `POST /api/auth/sign-out` | cookie | Calls WebAPI `POST /auth/sign-out` with the stored JWT, then clears the cookie (`204`). The cookie is cleared even if WebAPI is unreachable. |
 | `GET /api/me` | cookie | `200 { email }` · `401` |
 | `GET /api/bills` | **cookie (new)** | Forwards the stored JWT; `401` without a valid session (never a redirect: the BFF is an API). |
 
 JWT: HMAC-SHA256, issuer `health-agent-api`, audience `health-agent-api`, claims `sub` (user id)
-and `email`, lifetime 1 hour (configurable, so tests can shorten it). The signing key comes from
+and `email` and `sid` (session id), lifetime 1 hour (configurable, so tests can shorten it). The signing key comes from
 config `Jwt:SigningKey` (user-secrets locally, a Compose default for local containers, Key Vault in `cloud`).
+
+Sessions: table `user_sessions` on `AppDbContext` (same migration history):
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `uuid` PK | random; the JWT's `sid` claim |
+| `user_id` | `uuid` FK → `asp_net_users.id` | indexed; cascade delete |
+| `signed_in_at` | `timestamptz` | set at sign-in |
+| `signed_out_at` | `timestamptz` null | set at sign-out; stays null if the session just expired |
+| `expires_at` | `timestamptz` | same instant as the JWT's `exp` |
+
+A token is accepted only if its signature, issuer, audience and lifetime are valid **and** its
+`sid` row exists, belongs to `sub`, and has `signed_out_at` null (one indexed lookup per request).
 
 Accounts: ASP.NET Core Identity on the existing `AppDbContext` (snake_case tables via the
 naming convention), added by one migration. Password rules: **minimum 12 characters, no
@@ -169,7 +186,10 @@ await HttpContext.SignInAsync(new ClaimsPrincipal(identity), props);
   - a 12-character password is accepted and an 11-character one gets `400`; a duplicate email gets `409`, case-insensitively;
   - a wrong password gets `401`; after 5 failures even the right password gets `401` until the lockout ends;
   - `/bills` gets `401` with no token, an expired token, a token signed with another key, or the wrong audience;
-  - the stored password is a hash, never the plain text.
+  - the stored password is a hash, never the plain text;
+  - a token creates one `user_sessions` row with `signed_in_at`/`expires_at` and a null `signed_out_at`; a failed sign-in creates none;
+  - `/auth/sign-out` sets `signed_out_at`, and the same token then gets `401` on `/me` and `/bills`; signing out twice is harmless;
+  - a token whose `sid` belongs to another user gets `401`.
 - **WebAPI unit tests (new project):** `TokenService` claims, expiry, issuer and audience. Registration
   asks for exactly one welcome email (Moq on `IEmailClient`); an `HttpRequestException` from it is
   logged and **does not** fail the sign-up.
@@ -193,7 +213,7 @@ await HttpContext.SignInAsync(new ClaimsPrincipal(identity), props);
 - **Ask first:** new auth or mail packages beyond those listed; changing token lifetime, lockout
   or password rules; adding roles or claims beyond `sub`/`email`; adding an EmailAPI endpoint
   that accepts free-form content.
-- **Never:** log passwords, tokens or email bodies; commit the signing key or SMTP credentials
+- **Never:** store a cookie or JWT in the database (only session ids and timestamps); log passwords, tokens or email bodies; commit the signing key or SMTP credentials
   (the Compose defaults are local-only, like the DB password); return different sign-in errors
   for "no such email" vs "wrong password"; let WebAPI accept a request without a valid token
   (except register, token and health); send email to real addresses from local or CI.
@@ -214,7 +234,8 @@ await HttpContext.SignInAsync(new ClaimsPrincipal(identity), props);
 8. After signing up in the Compose stack, the welcome email for that address appears in Mailpit
    at `http://localhost:8025`. With EmailAPI stopped, sign-up still works.
 9. EmailAPI isn't reachable from the host (`docker compose ps` publishes only 3000, 5433 and 8025).
-10. All tests pass locally and in CI (tag run), including the updated `stack` smoke test.
+10. After signing in, `SELECT * FROM user_sessions` shows a row for that user with `signed_in_at` set; after signing out, the same row has `signed_out_at` set, and replaying the old cookie (copied before sign-out) gets `401` from `/api/me`.
+11. All tests pass locally and in CI (tag run), including the updated `stack` smoke test.
 
 ## Changes to delivery
 
@@ -241,6 +262,8 @@ await HttpContext.SignInAsync(new ClaimsPrincipal(identity), props);
 - Sending email through a queue (retries, outbox): the welcome email is best-effort for V1.
 - Service-to-service authentication for WebAPI → EmailAPI (see Decisions).
 - Sliding sessions / refresh tokens: one fixed hour for V1.
+- "Sign out everywhere" / an admin view of sessions, and recording IP or device: the table makes these easy later; not in V1.
+- Cleanup of old `user_sessions` rows (retention policy).
 - Multi-factor authentication; passkeys.
 - External sign-in (Google, Microsoft Entra ID / External ID).
 - Breached-password checks (e.g. Have I Been Pwned range API).
@@ -256,7 +279,8 @@ await HttpContext.SignInAsync(new ClaimsPrincipal(identity), props);
 2. **WebAPI → EmailAPI trust is network-only for V1:** EmailAPI is never published (Compose
    internal; internal ingress in `cloud`), and its endpoints are template-only. Token-based
    service-to-service auth (e.g. managed identity) is a `cloud` delta item.
-3. **Sign-up may reveal an existing email** (`409 "An account with this email already exists"`);
+3. **Server-side session records:** each sign-in is a `user_sessions` row (user id, signed-in, signed-out, expiry) that WebAPI checks on every request. The cookie stays the browser's credential; the database never holds it.
+4. **Sign-up may reveal an existing email** (`409 "An account with this email already exists"`);
    sign-in never does.
 
 ## Open Questions

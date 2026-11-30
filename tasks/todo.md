@@ -33,27 +33,29 @@ Generate the `AddIdentity` migration.
 `POST /auth/token` (`200 { accessToken, expiresAt }`; one generic `401` for an unknown email, a wrong
 password or a lockout; failed attempts counted). `TokenService` (`ITokenService`) issues HMAC-SHA256 JWTs
 (`sub`, `email`, issuer and audience `health-agent-api`, lifetime from `Jwt:LifetimeMinutes`, default 60).
-The signing key comes from `Jwt:SigningKey`. New `WebAPI.UnitTests` project (xUnit v3, Moq).
+The signing key comes from `Jwt:SigningKey`. A successful token request also inserts a `user_sessions` row (new `UserSession` entity + `AddUserSessions` migration) and puts its id in the `sid` claim. New `WebAPI.UnitTests` project (xUnit v3, Moq).
 
 **Acceptance criteria:**
-- [ ] Unit: the token has the right claims, issuer, audience and expiry.
+- [ ] Unit: the token has the right claims (incl. `sid`), issuer, audience and expiry.
+- [ ] Integration: a token creates one `user_sessions` row (`signed_in_at`, `expires_at` = token expiry, `signed_out_at` null); a failed sign-in creates none.
 - [ ] Integration: 12-character password → `201`; 11 → `400`; duplicate email (other case) → `409`; wrong password → `401`; after 5 failures the right password → `401`.
 - [ ] The app refuses to start without `Jwt:SigningKey` (clear error).
 
 **Verification:** `dotnet test --solution ApplicationServer/WebAPI/WebAPI.slnx`
 
-**Files:** `Controllers/AuthController.cs`, `Auth/TokenService.cs`, `Program.cs`, `WebAPI.UnitTests/*` (new, + slnx), `IntegrationTests/AuthTests.cs` · **Scope:** M
+**Files:** `Controllers/AuthController.cs`, `Auth/TokenService.cs`, `Models/UserSession.cs`, `Data/AppDbContext.cs` + migration, `Program.cs`, `WebAPI.UnitTests/*` (new, + slnx), `IntegrationTests/AuthTests.cs` · **Scope:** M
 
 ---
 
 ### - [ ] I3: JWT validation; `/me`; `/bills` requires a token
 
 **Description:** Add `Microsoft.AspNetCore.Authentication.JwtBearer` (10.x), validating issuer, audience,
-lifetime and signature, with `ClockSkew` 30 s. `GET /me` → `{ id, email }`. `[Authorize]` on
+lifetime and signature, with `ClockSkew` 30 s, plus an `OnTokenValidated` check that the `sid` session exists, belongs to `sub` and isn't signed out. `POST /auth/sign-out` (Bearer) sets `signed_out_at` (idempotent). `GET /me` → `{ id, email }`. `[Authorize]` on
 `BillsController`; `/health`, register and token stay anonymous. Update `BillsEndpointTests` to authenticate.
 
 **Acceptance criteria:**
 - [ ] `/bills` and `/me`: no token, expired, wrong key, or wrong audience → `401`; a valid token → `200`.
+- [ ] After `/auth/sign-out` the same token → `401`; `signed_out_at` is set; a second sign-out → `204`; a `sid` belonging to another user → `401`.
 - [ ] Existing bills tests pass with a token.
 
 **Verification:** `dotnet test ...WebAPI.slnx`; curl register → token → `/bills` against `dotnet run`
@@ -125,12 +127,14 @@ without the address and still return `201`. Integration tests replace `IEmailCli
 
 **Description:** Cookie authentication (`ha_session`, HttpOnly, SameSite=Lax, Secure outside Development,
 1-hour absolute expiry, `401` instead of redirects). `AuthController`: sign-up (register, then sign in),
-sign-in (stores the JWT in the auth properties, per the spec's code snippet), sign-out, me. `ApiClient`
-gains `RegisterAsync` and `GetTokenAsync`.
+sign-in (stores the JWT in the auth properties, per the spec's code snippet), sign-out (calls WebAPI
+`/auth/sign-out` with the stored JWT, then clears the cookie even if that call fails), me. `ApiClient`
+gains `RegisterAsync`, `GetTokenAsync` and `SignOutAsync`.
 
 **Acceptance criteria:**
 - [ ] Unit (Moq `IApiClient`): sign-in success signs in with the token stored; a WebAPI `401` → generic `401`; sign-up `409` passes through.
 - [ ] Cookie lifetime equals the token's `expiresAt`.
+- [ ] Unit: sign-out calls `SignOutAsync` with the stored token and clears the cookie; if WebAPI throws, the cookie is still cleared.
 
 **Files:** `Program.cs`, `Controllers/AuthController.cs`, `ApiClient.cs`, `UnitTests/AuthControllerTests.cs`, `UnitTests/ApiClientTests.cs` · **Scope:** M
 

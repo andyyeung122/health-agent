@@ -16,8 +16,8 @@ tried first within its phase.
 
 ```
 I1 Identity schema + migration (WebAPI)
- └── I2 register + token + TokenService (+ WebAPI.UnitTests)
-      └── I3 JWT validation: /me, /bills protected
+ └── I2 register + token + TokenService + user_sessions row (+ WebAPI.UnitTests)
+      └── I3 JWT validation + session check, /auth/sign-out, /me, /bills protected
            │
 I4 EmailAPI app: endpoint + template (unit)          ← independent of I1–I3
  └── I5 EmailAPI SMTP via MailKit (+ Mailpit integration tests)
@@ -41,6 +41,7 @@ I4–I5 can be built in parallel with I1–I3; everything else is sequential.
   Identity's tables (`asp_net_users`, …); I1 checks this.
 - **`AddIdentityCore` rather than `AddIdentity`:** WebAPI never issues cookies, so only `UserManager`
   and `SignInManager`-style password checks are needed. Lockout uses `UserManager.AccessFailedAsync`.
+- **Session check in `JwtBearerEvents.OnTokenValidated`:** one indexed lookup of `user_sessions` by `sid`; a signed-out or foreign session fails authentication (`401`). This is what makes sign-out immediate.
 - **JWT `ClockSkew` = 30 s** (the default is 5 minutes), so the expiry tests and success criterion 5
   are meaningful.
 - **Lockout tests don't wait 5 minutes:** they check that a 6th attempt with the right password fails.
