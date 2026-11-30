@@ -115,8 +115,27 @@ without the address and still return `201`. Integration tests replace `IEmailCli
 
 ---
 
+### - [ ] I6b: Email MFA in WebAPI (+ EmailAPI code template)
+
+**Description:** EmailAPI: `POST /emails/mfa-code { to, code }` with its template (unit tested; the code is never logged).
+WebAPI: `MfaChallenge` and `TrustedDevice` entities + `AddMfa` migration; `/auth/token` now returns
+`mfa_required` + `challengeId` for an untrusted device (and emails an 8-character code via `IEmailClient`);
+`POST /auth/mfa/verify` and `POST /auth/mfa/resend`; `deviceToken` on `/auth/token` skips MFA when a valid
+`trusted_devices` row matches. Codes are salted-hashed; device secrets are stored as SHA-256 hashes; the
+clock comes from `TimeProvider` so tests can move time. Existing tests that need a signed-in user switch
+to a test helper that completes MFA.
+
+**Acceptance criteria:**
+- [ ] All MFA cases in the spec's Testing Strategy pass (challenge, right/wrong/expired code, 5 attempts, resend limits, trusted device, no plain text).
+- [ ] Email can't be sent → `/auth/token` returns `503`, and no session is created.
+- [ ] Manual: curl token → code in Mailpit → verify → `/me`.
+
+**Files:** `Models/MfaChallenge.cs`, `Models/TrustedDevice.cs`, `Data/AppDbContext.cs` + migration, `Auth/MfaService.cs`, `Controllers/AuthController.cs`, `EmailClient.cs`, EmailAPI `EmailsController.cs` + `Templates/MfaCodeEmail.cs`, tests · **Scope:** L (split into WebAPI and EmailAPI commits)
+
+---
+
 ## Checkpoint B: sign-up sends a welcome email
-- [ ] curl register → message in Mailpit; EmailAPI stopped → register still `201`
+- [ ] curl register → welcome email in Mailpit; EmailAPI stopped → register still `201`; curl sign-in → MFA code in Mailpit → verify → `/me`
 - [ ] Review with you
 
 ---
@@ -177,6 +196,23 @@ forwarding test).
 
 ---
 
+### - [ ] I9b: MFA step in the BFF and Next.js
+
+**Description:** BFF: `/api/auth/sign-in` handles `mfa_required` (sets the encrypted `ha_mfa` cookie, 10 min),
+`/api/auth/mfa/verify` (sets `ha_session` and, when trusted, `ha_device` for 30 days; clears `ha_mfa`),
+`/api/auth/mfa/resend`; sign-in sends the `ha_device` secret to WebAPI. Next.js: `/sign-in/verify` page
+(labelled code field, "Trust this device for 30 days" checkbox ticked by default, Resend button, errors
+with `role="alert"`); Server Actions relay all three cookies like `ha_session`.
+
+**Acceptance criteria:**
+- [ ] BFF integration: MFA-required sign-in sets only `ha_mfa`; verify sets `ha_session` (+ `ha_device`); a trusted device signs in without MFA.
+- [ ] Vitest: the verify form renders its labels, the checkbox defaults to checked, and errors show.
+- [ ] Manual (dev loop): spec criterion 12.
+
+**Files:** HealthPortal `Controllers/AuthController.cs`, `ApiClient.cs`, tests; `web/app/sign-in/verify/page.tsx`, `web/app/actions/auth.ts`, `web/components/VerifyCodeForm.tsx` (+ test) · **Scope:** M
+
+---
+
 ### - [ ] I10: `proxy.ts`, `getCurrentUser()`, header, bills with session
 
 **Description:** `proxy.ts`: no cookie on `/` → redirect `/sign-in`; a cookie on `/sign-in` or `/sign-up` →
@@ -194,7 +230,7 @@ cookie to `/api/me` and redirects on `401`. The header shows the email + a sign-
 ---
 
 ## Checkpoint C: full flow in the dev loop
-- [ ] Spec criteria 1–8 pass with the four terminals
+- [ ] Spec criteria 1–8, 10–12 pass with the four terminals
 - [ ] Review with you
 
 ---
@@ -214,7 +250,7 @@ CI:
 - the `stack` smoke test is rewritten per the spec (sign-in page, redirect, register → token → bills, Mailpit message).
 
 **Acceptance criteria:**
-- [ ] `docker compose up --build --wait` from an empty volume; spec criteria 1–9 in the browser against containers.
+- [ ] `docker compose up --build --wait` from an empty volume; spec criteria 1–12 in the browser against containers.
 - [ ] `docker compose ps` publishes only 3000, 5433, 8025.
 - [ ] `actionlint` clean; the stack smoke test passes locally from a clean clone.
 
@@ -232,5 +268,5 @@ into `SPEC-foundation.md`'s Commands and the delivery ports. Mark `SPEC-identity
 ---
 
 ## Checkpoint D: identity complete
-- [ ] Spec criteria 1–10 pass; CI green on a tag (push and tag confirmed with you)
+- [ ] Spec criteria 1–13 pass; CI green on a tag (push and tag confirmed with you)
 - [ ] Review with you

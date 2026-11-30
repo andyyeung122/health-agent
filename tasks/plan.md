@@ -23,11 +23,13 @@ I4 EmailAPI app: endpoint + template (unit)          ← independent of I1–I3
  └── I5 EmailAPI SMTP via MailKit (+ Mailpit integration tests)
       │
       └──┬── I6 WebAPI → EmailAPI welcome email (needs I2 + I5)
+         │    └── I6b email MFA: challenges, codes, trusted devices (needs I3 + I6)
          │
 I7 BFF cookie session: sign-up/in/out, me (needs I3)
  └── I8 BFF bearer forwarding + /api/bills protected (+ HealthPortal.IntegrationTests)
       └── I9 Next.js: cookie relay + Server Actions + sign-in/sign-up pages
-           └── I10 Next.js: proxy.ts + getCurrentUser + header + bills with session
+           └── I9b MFA step: BFF ha_mfa/ha_device cookies + /sign-in/verify page
+                └── I10 Next.js: proxy.ts + getCurrentUser + header + bills with session
                 └── I11 Compose (mail, email, env, volume) + CI (3rd solution, new smoke)
                      └── I12 docs: fold changes into foundation/delivery specs; mark implemented
 ```
@@ -67,6 +69,7 @@ I4–I5 can be built in parallel with I1–I3; everything else is sequential.
 - [ ] I4: EmailAPI app: `/health`, `POST /emails/welcome`, template, unit tests
 - [ ] I5: MailKit `SmtpEmailSender` + Mailpit integration tests
 - [ ] I6: WebAPI sends the welcome email via EmailAPI (best-effort)
+- [ ] I6b: Email MFA in WebAPI (+ EmailAPI code template)
 
 ### Checkpoint B: sign-up sends a welcome email
 - [ ] curl register → message visible in Mailpit; with EmailAPI stopped, register still `201`
@@ -78,6 +81,7 @@ I4–I5 can be built in parallel with I1–I3; everything else is sequential.
 
 ### Phase 4: Next.js
 - [ ] I9: Cookie relay + Server Actions + `/sign-in`, `/sign-up`
+- [ ] I9b: MFA step in the BFF and Next.js
 - [ ] I10: `proxy.ts`, `getCurrentUser()`, header, bills with session
 
 ### Checkpoint C: full flow in the dev loop
@@ -103,6 +107,8 @@ I4–I5 can be built in parallel with I1–I3; everything else is sequential.
 | Default 5-minute JWT clock skew hides expiry | Med | `ClockSkew` 30 s, plus an explicit expired-token test. |
 | MailKit / Mailpit / Identity package versions | Low | Pin the latest versions compatible with .NET 10 (as with the EF packages); check on NuGet / Docker Hub in I1/I4/I5. |
 | Data Protection keys change, signing out users after container restarts | Low | Named volume in I11; locally, the default user-profile key store. |
+| MFA makes every test that needs a signed-in user longer | Med | One shared test helper per test project completes MFA (reads the code from the email double or seeds a trusted device). |
+| MFA timing tests (10-minute expiry, 60-second resend) are slow or flaky | Med | Inject `TimeProvider` and use a fake clock in tests. |
 | Four terminals make the dev loop tedious | Low | Accepted for V1; a start script is a possible later improvement. |
 
 ## Open Questions
