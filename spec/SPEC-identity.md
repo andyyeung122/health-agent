@@ -1,6 +1,6 @@
 # Spec: identity — V1
 
-Status: DRAFT (awaiting approval)
+Status: APPROVED 2026-11-30
 Module id: `identity` (see [capability-map.md](capability-map.md)) · Depends on: `foundation` (implemented)
 
 ## Objective
