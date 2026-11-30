@@ -41,7 +41,8 @@ bills and payments need in Azure (e.g. a storage account, their secrets).
 - API endpoints get integration tests via `WebApplicationFactory`.
 - Layout: each .NET app is one folder holding its solution, its app project and its tests:
   `<Server>/<App>/<App>.slnx`, `<App>/`, `<App>.UnitTests/`, `<App>.IntegrationTests/`
-  (`ApplicationServer/WebAPI/` = Web API, `WebServer/HealthPortal/` = BFF).
+  (`ApplicationServer/WebAPI/` = Web API, `ApplicationServer/EmailAPI/` = email sender (from
+  `identity`), `WebServer/HealthPortal/` = BFF).
 - Each app folder sets its own .NET version in `<Server>/<App>/Directory.Build.props`.
 
 ## Deferred (not in any module)
