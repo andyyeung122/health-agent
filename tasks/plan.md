@@ -57,7 +57,7 @@ I4–I5 can be built in parallel with I1–I3; everything else is sequential.
 ## Task List
 
 ### Phase 1: Accounts and tokens in WebAPI
-- [ ] I1: Identity schema + `AddIdentity` migration
+- [x] I1: Identity schema + `AddIdentity` migration
 - [ ] I2: `POST /auth/register`, `POST /auth/token`, `TokenService`
 - [ ] I3: JWT validation; `GET /me`; `/bills` requires a token
 

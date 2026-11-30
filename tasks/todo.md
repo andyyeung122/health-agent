@@ -10,7 +10,7 @@ committed. Nothing is pushed without asking.
 
 ## Phase 1: Accounts and tokens in WebAPI
 
-### - [ ] I1: Identity schema + `AddIdentity` migration
+### - [x] I1: Identity schema + `AddIdentity` migration
 
 **Description:** Add `Microsoft.AspNetCore.Identity.EntityFrameworkCore` (10.x). `AppUser : IdentityUser<Guid>`;
 `AppDbContext` becomes `IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>`. Register `AddIdentityCore<AppUser>`
@@ -18,8 +18,8 @@ with: password min length 12, no digit/upper/lower/symbol requirements; unique e
 Generate the `AddIdentity` migration.
 
 **Acceptance criteria:**
-- [ ] The migration creates snake_case Identity tables (`asp_net_users`, …) and doesn't touch `bills`.
-- [ ] Integration test: a user created through `UserManager` is stored with a salted hash, never the plain password; two users with the same password get different hashes.
+- [x] The migration creates snake_case Identity tables (`asp_net_users`, …) and doesn't touch `bills`.
+- [x] Integration test: a user created through `UserManager` is stored with a salted hash, never the plain password; two users with the same password get different hashes.
 
 **Verification:** `dotnet test --solution ApplicationServer/WebAPI/WebAPI.slnx`; read the migration; `dotnet ef database update` on the local db.
 

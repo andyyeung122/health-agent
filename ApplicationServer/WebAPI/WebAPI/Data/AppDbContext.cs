@@ -1,14 +1,29 @@
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using WebAPI.Models;
 
 namespace WebAPI.Data;
 
-public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+public class AppDbContext(DbContextOptions<AppDbContext> options)
+    : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>(options)
 {
     public DbSet<Bill> Bills => Set<Bill>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        base.OnModelCreating(modelBuilder);
+
+        // Identity names its tables explicitly ("AspNetUsers"), which the snake_case convention
+        // leaves alone; rename them so every table is queryable without quotes (asp_net_users, ...).
+        foreach (var entity in modelBuilder.Model.GetEntityTypes())
+            if (entity.GetTableName() is { } name && name.StartsWith("AspNet"))
+                entity.SetTableName(Regex.Replace(name, "(?<!^)([A-Z])", "_$1").ToLowerInvariant());
+
+        // Identity checks email uniqueness only in code; make the database enforce it too (races).
+        modelBuilder.Entity<AppUser>().HasIndex(u => u.NormalizedEmail).IsUnique();
+
         var bill = modelBuilder.Entity<Bill>();
 
         bill.ToTable(t =>
