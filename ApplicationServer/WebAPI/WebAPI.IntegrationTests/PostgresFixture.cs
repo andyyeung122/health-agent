@@ -21,8 +21,9 @@ public sealed class PostgresFixture : WebApplicationFactory<Program>, IAsyncLife
         await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
     }
 
-    protected override void ConfigureWebHost(IWebHostBuilder builder) =>
-        builder.UseSetting("ConnectionStrings:Default", _postgres.GetConnectionString());
+    protected override void ConfigureWebHost(IWebHostBuilder builder) => builder
+        .UseSetting("ConnectionStrings:Default", _postgres.GetConnectionString())
+        .UseSetting("Jwt:SigningKey", "integration-tests-only-signing-key-0123456789");
 
     public override async ValueTask DisposeAsync()
     {

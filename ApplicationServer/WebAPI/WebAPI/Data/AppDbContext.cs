@@ -10,6 +10,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>(options)
 {
     public DbSet<Bill> Bills => Set<Bill>();
+    public DbSet<UserSession> UserSessions => Set<UserSession>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -23,6 +24,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
         // Identity checks email uniqueness only in code; make the database enforce it too (races).
         modelBuilder.Entity<AppUser>().HasIndex(u => u.NormalizedEmail).IsUnique();
+
+        // Required FK → indexed, and deleting a user deletes their sessions.
+        modelBuilder.Entity<UserSession>().HasOne<AppUser>().WithMany().HasForeignKey(s => s.UserId);
 
         var bill = modelBuilder.Entity<Bill>();
 

@@ -1,0 +1,60 @@
+using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using WebAPI.Auth;
+using WebAPI.Data;
+using WebAPI.Models;
+
+namespace WebAPI.Controllers;
+
+[ApiController]
+[Route("auth")]
+public class AuthController(UserManager<AppUser> users, TokenService tokens, AppDbContext db, TimeProvider time) : ControllerBase
+{
+    [HttpPost("register")]
+    public async Task<IActionResult> Register(Credentials request)
+    {
+        // Plain password in; Identity validates it, salts + hashes it, and inserts the user.
+        var result = await users.CreateAsync(new AppUser { UserName = request.Email, Email = request.Email }, request.Password);
+        if (result.Succeeded)
+            return StatusCode(StatusCodes.Status201Created);
+
+        if (result.Errors.Any(e => e.Code is "DuplicateEmail" or "DuplicateUserName"))
+            return Problem(title: "An account with this email already exists.", statusCode: StatusCodes.Status409Conflict);
+
+        foreach (var error in result.Errors)
+            ModelState.AddModelError(error.Code, error.Description);
+        return ValidationProblem(ModelState);
+    }
+
+    [HttpPost("token")]
+    public async Task<IActionResult> Token(Credentials request, CancellationToken ct)
+    {
+        var user = await users.FindByEmailAsync(request.Email);
+        if (user is null || await users.IsLockedOutAsync(user))
+            return InvalidCredentials();
+
+        if (!await users.CheckPasswordAsync(user, request.Password))
+        {
+            await users.AccessFailedAsync(user); // the 5th failure locks the account for 5 minutes
+            return InvalidCredentials();
+        }
+        await users.ResetAccessFailedCountAsync(user);
+
+        var session = new UserSession { Id = Guid.NewGuid(), UserId = user.Id, SignedInAt = time.GetUtcNow() };
+        var (accessToken, expiresAt) = tokens.Create(user, session.Id);
+        session.ExpiresAt = expiresAt;
+        db.UserSessions.Add(session);
+        await db.SaveChangesAsync(ct);
+
+        return Ok(new TokenResponse(accessToken, expiresAt));
+    }
+
+    // One answer for unknown email, wrong password and lockout, so none of them can be told apart.
+    private ObjectResult InvalidCredentials() =>
+        Problem(title: "Email or password is incorrect.", statusCode: StatusCodes.Status401Unauthorized);
+}
+
+public record Credentials([EmailAddress, MaxLength(256)] string Email, string Password);
+
+public record TokenResponse(string AccessToken, DateTimeOffset ExpiresAt);

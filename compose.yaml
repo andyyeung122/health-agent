@@ -33,6 +33,8 @@ services:
     environment:
       <<: *db-connection
       ASPNETCORE_ENVIRONMENT: Production
+      # Local containers only; real environments get the key from Key Vault (cloud).
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:-local-compose-only-signing-key-not-a-secret}
     depends_on:
       migrate: { condition: service_completed_successfully }
 

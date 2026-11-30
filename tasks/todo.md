@@ -27,7 +27,7 @@ Generate the `AddIdentity` migration.
 
 ---
 
-### - [ ] I2: Register + token endpoints, `TokenService`
+### - [x] I2: Register + token endpoints, `TokenService`
 
 **Description:** `AuthController`: `POST /auth/register` (`201` / `400` ValidationProblem / `409`), and
 `POST /auth/token` (`200 { accessToken, expiresAt }`; one generic `401` for an unknown email, a wrong
@@ -36,10 +36,10 @@ password or a lockout; failed attempts counted). `TokenService` (`ITokenService`
 The signing key comes from `Jwt:SigningKey`. A successful token request also inserts a `user_sessions` row (new `UserSession` entity + `AddUserSessions` migration) and puts its id in the `sid` claim. New `WebAPI.UnitTests` project (xUnit v3, Moq).
 
 **Acceptance criteria:**
-- [ ] Unit: the token has the right claims (incl. `sid`), issuer, audience and expiry.
-- [ ] Integration: a token creates one `user_sessions` row (`signed_in_at`, `expires_at` = token expiry, `signed_out_at` null); a failed sign-in creates none.
-- [ ] Integration: 12-character password → `201`; 11 → `400`; duplicate email (other case) → `409`; wrong password → `401`; after 5 failures the right password → `401`.
-- [ ] The app refuses to start without `Jwt:SigningKey` (clear error).
+- [x] Unit: the token has the right claims (incl. `sid`), issuer, audience and expiry.
+- [x] Integration: a token creates one `user_sessions` row (`signed_in_at`, `expires_at` = token expiry, `signed_out_at` null); a failed sign-in creates none.
+- [x] Integration: 12-character password → `201`; 11 → `400`; duplicate email (other case) → `409`; wrong password → `401`; after 5 failures the right password → `401`.
+- [x] The app refuses to start without `Jwt:SigningKey` (clear error).
 
 **Verification:** `dotnet test --solution ApplicationServer/WebAPI/WebAPI.slnx`
 
