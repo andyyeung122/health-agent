@@ -18,15 +18,19 @@ It uses only fake data. It is not a real HIPAA product.
 | delivery   | Dockerfile per service, docker-compose for local (web, bff, api, postgres), CI workflow yml that builds and tests only when a `v*` tag is pushed or when run by hand (`workflow_dispatch`). Nothing runs on ordinary pushes. | foundation |
 | cloud      | Deploy to Azure: Container Apps for the 3 services, Azure Database for PostgreSQL Flexible Server (the shared staging DB; devs can also point a local run at it via connection string, firewall-allowed IP, `sslmode=require`), secrets in Key Vault, the same workflow deploys after a tagged build passes, or when run by hand. | delivery |
 | identity   | Sign up, sign in, sign out. The BFF owns the session cookie; the API trusts only the BFF. | foundation |
+| logging    | Error alerting: a shared .NET library in `Tools/LoggingService/` that every .NET app plugs into `ILogger`. Error/Critical logs and unhandled exceptions send a throttled alert email (no personal data) through a new EmailAPI template endpoint to the addresses in config (`Alerts:To`). Locally they land in Mailpit; mainly for debugging higher environments. | identity (EmailAPI) |
 | bills      | Upload a bill (PDF/image) to blob storage, give bills an owner, record line items, change status (`uploaded → reviewing → negotiating → resolved`). The dashboard shows only your own bills. | identity |
 | payments   | Payment workflow on resolved bills: show the fee (20% of savings, capped at $300), get the user's consent, pay it (provider TBD in its spec, test mode only). | bills |
 | agent      | In-app AI agent: chat about your bills, extract line items from an uploaded bill, flag likely errors, explain charges, draft a dispute letter. Tool calls run against the user's own data only. Its Azure OpenAI resource joins the `cloud` Bicep. | bills, cloud |
 
-Build order: foundation → delivery → identity → bills → payments → cloud → agent
+Build order: foundation → delivery → identity → logging → bills → payments → cloud → agent
 (Amended 2026-11-27: added `payments` last and the dashboard home page. Approved.)
 (Amended 2026-11-30: `cloud` moved after `payments`, and `agent` after `cloud`. Every
 app module is built and tested locally (Docker Compose + CI) first, then deployed to Azure
 once. Local stand-ins for cloud services, e.g. Azurite for blob storage in `bills`.)
+(Amended 2026-11-30: added `logging` after `identity`: shared library, alerts via EmailAPI,
+recipients listed in config. Azure's own alerting (Application Insights + action group) can
+be added alongside it in `cloud`.)
 
 `cloud`'s spec was approved before the reorder (spec/SPEC-cloud.md, plan in
 tasks/archive/cloud-plan-parked.md). Before it is built, a delta adds whatever identity,
@@ -42,7 +46,8 @@ bills and payments need in Azure (e.g. a storage account, their secrets).
 - Layout: each .NET app is one folder holding its solution, its app project and its tests:
   `<Server>/<App>/<App>.slnx`, `<App>/`, `<App>.UnitTests/`, `<App>.IntegrationTests/`
   (`ApplicationServer/WebAPI/` = Web API, `ApplicationServer/EmailAPI/` = email sender (from
-  `identity`), `WebServer/HealthPortal/` = BFF).
+  `identity`), `WebServer/HealthPortal/` = BFF). Shared libraries live under `Tools/<Name>/`
+  with the same shape (`<Name>.slnx`, `<Name>/`, `<Name>.UnitTests/`); e.g. `Tools/LoggingService/`.
 - Each app folder sets its own .NET version in `<Server>/<App>/Directory.Build.props`.
 
 ## Deferred (not in any module)
