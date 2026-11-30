@@ -39,7 +39,7 @@ finds the next by name.
 | Infrastructure as code | **Bicep** in `infra/`, deployed by hand with the Azure CLI (`az deployment group create`), previewed first with `what-if` |
 | Images | **Azure Container Registry**, Basic tier. CI pushes `webapi`, `webapi-migrator`, `healthportal`, `web`, each tagged with the **git commit SHA** (never `latest`) |
 | Compute | **Azure Container Apps** (Consumption plan) in one Container Apps environment, plus a Log Analytics workspace for logs. `migrate` is a **Container Apps Job** (manual trigger) |
-| Database | **Azure Database for PostgreSQL Flexible Server**, Burstable **B1ms**, 32 GB storage, no high availability, PostgreSQL 18 if offered in East US 2 (else 17; see Open Questions) |
+| Database | **Azure Database for PostgreSQL Flexible Server**, Burstable **B1ms**, 32 GB storage, no high availability, **PostgreSQL 18**, the same major version as local, Compose and CI (Azure manages the minor version) |
 | Secrets | **Azure Key Vault** (RBAC mode) holds the DB admin password and the connection string. Container Apps read it through a **user-assigned managed identity**, as does `migrate`. |
 | CI → Azure sign-in | **OIDC**: a second user-assigned managed identity with a federated credential for this repo's `staging` GitHub environment. `azure/login@v3`; no client secret anywhere |
 | Cost guardrail | An Azure **budget** on the resource group with email alerts at 50 % and 100 % |
@@ -132,7 +132,8 @@ There is no new application code, so no new unit tests. Verification is:
 ## Success Criteria
 
 1. From an empty resource group, `what-if` then `create` succeeds; a second `create` reports no changes.
-2. Pushing tag `v0.2.0` runs `dotnet`, `web`, `stack`, then `deploy`, all green. ACR holds the
+2. Pushing tag `v0.2.0` runs `dotnet`, `web`, `stack`, then `deploy` waits for your approval
+   and, once approved, goes green. ACR holds the
    4 images tagged with that commit's SHA, the `migrate` job execution **Succeeded**, and the
    public `web` URL (HTTPS) shows the 4 seeded bills.
 3. `api` and `portal` have no public endpoint: requests to them from the internet fail.
@@ -146,7 +147,7 @@ There is no new application code, so no new unit tests. Verification is:
 
 ## Changes to delivery
 
-- `ci.yml` gains a `deploy` job: `needs: stack`, `environment: staging`, `permissions: id-token: write`
+- `ci.yml` gains a `deploy` job: `needs: stack`, `environment: staging` (required reviewer: you), `permissions: id-token: write`
   for that job only. It runs only for `v*` tags and for manual runs on `main`. Other jobs are unchanged.
 - The workflow still never runs on ordinary pushes.
 
@@ -170,7 +171,11 @@ There is no new application code, so no new unit tests. Verification is:
    services stop after the first 30 days.
 3. **Scale to zero:** let the apps scale to zero when idle (cheapest; the first request after a quiet
    spell takes ~10–20 s), or keep 1 replica of each running (instant, uses more of the free grant)?
-4. **Approve each deploy:** should the GitHub `staging` environment require your click to approve
-   every deploy (a "required reviewer"), or deploy as soon as tests pass?
-5. **PostgreSQL version:** if East US 2 doesn't offer 18 yet, OK to run staging on 17 while local and
-   CI stay on 18? (Checked during the plan with `az postgres flexible-server list-skus`.)
+
+## Decisions
+
+1. **Deploys are approved by hand:** the GitHub `staging` environment has you as its required
+   reviewer, so the `deploy` job waits for your approval after `dotnet`, `web` and `stack` pass.
+2. **PostgreSQL 18 everywhere** (local, Compose, CI, staging) for dev/prod parity. PG 18 has been
+   generally available on Flexible Server since November 2025; East US 2 availability is confirmed
+   with `az postgres flexible-server list-skus -l eastus2` before the first deploy.
