@@ -1,5 +1,8 @@
 using System.ComponentModel.DataAnnotations;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Mvc;
 using WebAPI.Auth;
 using WebAPI.Data;
@@ -48,6 +51,18 @@ public class AuthController(UserManager<AppUser> users, TokenService tokens, App
         await db.SaveChangesAsync(ct);
 
         return Ok(new TokenResponse(accessToken, expiresAt));
+    }
+
+    [Authorize]
+    [HttpPost("sign-out")]
+    public async Task<IActionResult> EndSession()
+    {
+        var sid = Guid.Parse(User.FindFirstValue("sid")!);
+        DateTimeOffset? now = time.GetUtcNow();
+        // No request CancellationToken: a sign-out must finish even if the caller hangs up.
+        await db.UserSessions.Where(s => s.Id == sid && s.SignedOutAt == null)
+            .ExecuteUpdateAsync(u => u.SetProperty(s => s.SignedOutAt, now));
+        return NoContent();
     }
 
     // One answer for unknown email, wrong password and lockout, so none of them can be told apart.

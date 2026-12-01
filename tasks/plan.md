@@ -18,6 +18,7 @@ tried first within its phase.
 I1 Identity schema + migration (WebAPI)
  └── I2 register + token + TokenService + user_sessions row (+ WebAPI.UnitTests)
       └── I3 JWT validation + session check, /auth/sign-out, /me, /bills protected
+           ├── I3b OpenAPI document (Development only)
            │
 I4 EmailAPI app: endpoint + template (unit)          ← independent of I1–I3
  └── I5 EmailAPI SMTP via MailKit (+ Mailpit integration tests)
@@ -59,7 +60,8 @@ I4–I5 can be built in parallel with I1–I3; everything else is sequential.
 ### Phase 1: Accounts and tokens in WebAPI
 - [x] I1: Identity schema + `AddIdentity` migration
 - [x] I2: `POST /auth/register`, `POST /auth/token`, `TokenService`
-- [ ] I3: JWT validation; `GET /me`; `/bills` requires a token
+- [x] I3: JWT validation; `GET /me`; `/bills` requires a token
+- [ ] I3b: OpenAPI document (`/openapi/v1.json`, Development only, Bearer scheme)
 
 ### Checkpoint A: API auth works with curl
 - [ ] Register → token → `/me` and `/bills` by curl; all WebAPI tests green

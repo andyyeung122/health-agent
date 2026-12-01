@@ -1,4 +1,8 @@
+using System.Security.Claims;
 using System.Text;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
@@ -37,10 +41,44 @@ builder.Services.AddOptions<JwtOptions>().BindConfiguration("Jwt")
         "Jwt:SigningKey must be set to at least 32 bytes (locally: dotnet user-secrets set \"Jwt:SigningKey\" ...).")
     .ValidateOnStart();
 builder.Services.AddSingleton<TokenService>();
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+builder.Services.AddAuthorization();
+// Built from the validated JwtOptions (not builder.Configuration) so the key check above and test overrides apply.
+builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+    .Configure<IOptions<JwtOptions>>((o, jwt) =>
+    {
+        o.MapInboundClaims = false; // keep "sub", "email", "sid" as issued
+        o.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidIssuer = JwtOptions.Issuer,
+            ValidAudience = JwtOptions.Audience,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Value.SigningKey)),
+            ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+            ClockSkew = TimeSpan.FromSeconds(30),
+        };
+        o.Events = new JwtBearerEvents
+        {
+            // A valid signature isn't enough: the session must exist, be this user's, and not be signed out.
+            OnTokenValidated = async context =>
+            {
+                var principal = context.Principal!;
+                var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+                var live = Guid.TryParse(principal.FindFirstValue("sid"), out var sid)
+                    && Guid.TryParse(principal.FindFirstValue("sub"), out var userId)
+                    && await db.UserSessions.AnyAsync(
+                        s => s.Id == sid && s.UserId == userId && s.SignedOutAt == null, context.HttpContext.RequestAborted);
+                if (!live)
+                    context.Fail("The session is unknown, another user's, or signed out.");
+            },
+        };
+    });
 builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 
+app.UseAuthentication();
+app.UseAuthorization();
 app.MapControllers();
 app.MapHealthChecks("/health");
 

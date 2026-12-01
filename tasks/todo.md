@@ -47,20 +47,36 @@ The signing key comes from `Jwt:SigningKey`. A successful token request also ins
 
 ---
 
-### - [ ] I3: JWT validation; `/me`; `/bills` requires a token
+### - [x] I3: JWT validation; `/me`; `/bills` requires a token
 
 **Description:** Add `Microsoft.AspNetCore.Authentication.JwtBearer` (10.x), validating issuer, audience,
 lifetime and signature, with `ClockSkew` 30 s, plus an `OnTokenValidated` check that the `sid` session exists, belongs to `sub` and isn't signed out. `POST /auth/sign-out` (Bearer) sets `signed_out_at` (idempotent). `GET /me` → `{ id, email }`. `[Authorize]` on
 `BillsController`; `/health`, register and token stay anonymous. Update `BillsEndpointTests` to authenticate.
 
 **Acceptance criteria:**
-- [ ] `/bills` and `/me`: no token, expired, wrong key, or wrong audience → `401`; a valid token → `200`.
-- [ ] After `/auth/sign-out` the same token → `401`; `signed_out_at` is set; a second sign-out → `204`; a `sid` belonging to another user → `401`.
-- [ ] Existing bills tests pass with a token.
+- [x] `/bills` and `/me`: no token, expired, wrong key, or wrong audience → `401`; a valid token → `200`.
+- [x] After `/auth/sign-out` the same token → `401`; `signed_out_at` is set; a second sign-out → `401` with `signed_out_at` unchanged (the session check refuses the dead token first); a `sid` belonging to another user → `401`.
+- [x] Existing bills tests pass with a token.
 
 **Verification:** `dotnet test ...WebAPI.slnx`; curl register → token → `/bills` against `dotnet run`
 
 **Files:** `WebAPI.csproj`, `Program.cs`, `Controllers/MeController.cs`, `Controllers/BillsController.cs`, `IntegrationTests/MeTests.cs` (+ `BillsEndpointTests.cs`) · **Scope:** S
+
+---
+
+### - [ ] I3b: OpenAPI document for WebAPI (Development only)
+
+**Description:** Add `Microsoft.AspNetCore.OpenApi` (10.x, the built-in generator, not Swashbuckle). `AddOpenApi()` with a
+document transformer that declares the `Bearer` (JWT) security scheme; `MapOpenApi()` only when
+`app.Environment.IsDevelopment()`. No UI package: the JSON at `/openapi/v1.json` is enough to import into a client tool.
+
+**Acceptance criteria:**
+- [ ] Development: `GET /openapi/v1.json` → `200`, lists `/bills`, `/me`, `/auth/*`, and declares the `Bearer` scheme.
+- [ ] Production: `GET /openapi/v1.json` → `404`.
+
+**Verification:** `dotnet test --solution ApplicationServer/WebAPI/WebAPI.slnx`; open `/openapi/v1.json` under `dotnet run`
+
+**Files:** `WebAPI.csproj`, `Program.cs`, `IntegrationTests/OpenApiTests.cs` · **Scope:** XS
 
 ---
 

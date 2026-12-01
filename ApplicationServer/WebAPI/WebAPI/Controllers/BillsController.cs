@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using WebAPI.Data;
@@ -6,6 +7,7 @@ using WebAPI.Models;
 namespace WebAPI.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("bills")]
 public class BillsController(AppDbContext db) : ControllerBase
 {

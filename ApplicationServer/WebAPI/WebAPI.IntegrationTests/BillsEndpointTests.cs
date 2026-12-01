@@ -9,7 +9,8 @@ public class BillsEndpointTests(PostgresFixture fixture)
     public async Task GetBills_ReturnsSeededBills_NewestServiceDateFirst()
     {
         var ct = TestContext.Current.CancellationToken;
-        var response = await fixture.CreateClient().GetAsync("/bills", ct);
+        var (client, _, _) = await fixture.CreateSignedInClient();
+        var response = await client.GetAsync("/bills", ct);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
@@ -26,7 +27,8 @@ public class BillsEndpointTests(PostgresFixture fixture)
     public async Task GetBills_SavedAmountIsNull_WhenNoSavingsFound()
     {
         var ct = TestContext.Current.CancellationToken;
-        using var json = JsonDocument.Parse(await fixture.CreateClient().GetStringAsync("/bills", ct));
+        var (client, _, _) = await fixture.CreateSignedInClient();
+        using var json = JsonDocument.Parse(await client.GetStringAsync("/bills", ct));
         var byId = json.RootElement.EnumerateArray().ToDictionary(b => b.GetProperty("id").GetInt32());
 
         Assert.Equal(JsonValueKind.Null, byId[3].GetProperty("savedAmount").ValueKind);

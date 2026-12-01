@@ -1,3 +1,6 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -21,9 +24,26 @@ public sealed class PostgresFixture : WebApplicationFactory<Program>, IAsyncLife
         await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
     }
 
+    public const string SigningKey = "integration-tests-only-signing-key-0123456789";
+
     protected override void ConfigureWebHost(IWebHostBuilder builder) => builder
         .UseSetting("ConnectionStrings:Default", _postgres.GetConnectionString())
-        .UseSetting("Jwt:SigningKey", "integration-tests-only-signing-key-0123456789");
+        .UseSetting("Jwt:SigningKey", SigningKey);
+
+    // Registers a fresh user and returns a client that sends its bearer token.
+    public async Task<(HttpClient Client, string Email, string Token)> CreateSignedInClient()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var email = $"user-{Guid.NewGuid():N}@example.com";
+        var credentials = new { email, password = "correct horse battery" };
+        var client = CreateClient();
+        (await client.PostAsJsonAsync("/auth/register", credentials, ct)).EnsureSuccessStatusCode();
+        var response = await client.PostAsJsonAsync("/auth/token", credentials, ct);
+        response.EnsureSuccessStatusCode();
+        var token = (await response.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("accessToken").GetString()!;
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return (client, email, token);
+    }
 
     public override async ValueTask DisposeAsync()
     {
