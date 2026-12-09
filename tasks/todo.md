@@ -103,15 +103,15 @@ An `SmtpException`-type failure becomes `502` ProblemDetails with no server deta
 
 ---
 
-### - [ ] I5: MailKit sender + Mailpit integration tests
+### - [x] I5: MailKit sender + Mailpit integration tests
 
 **Description:** `SmtpEmailSender` with MailKit (latest stable; versions pinned) and `Smtp:Host/Port/UseTls/Username/Password`.
 `EmailAPI.IntegrationTests`: a Mailpit container (pinned `axllent/mailpit` tag) via Testcontainers, plus
 WebApplicationFactory pointing `Smtp:*` at it.
 
 **Acceptance criteria:**
-- [ ] `POST /emails/welcome` → Mailpit's API lists exactly one message to that address with the welcome subject.
-- [ ] Mailpit stopped → `502`.
+- [x] `POST /emails/welcome` → Mailpit's API lists exactly one message to that address with the welcome subject.
+- [x] Mailpit stopped → `502`.
 
 **Files:** `EmailAPI.csproj`, `SmtpEmailSender.cs`, `Program.cs`, `EmailAPI.IntegrationTests/*` (new, + slnx) · **Scope:** S
 

@@ -1,7 +1,14 @@
+using EmailAPI;
+
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
 builder.Services.AddHealthChecks();
+// Fail at startup, not on the first email, if the SMTP server isn't configured.
+builder.Services.AddOptions<SmtpOptions>().BindConfiguration("Smtp")
+    .Validate(o => o.Host.Length > 0 && o.From.Length > 0, "Smtp:Host and Smtp:From must be set.")
+    .ValidateOnStart();
+builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
 
 var app = builder.Build();
 

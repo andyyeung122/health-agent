@@ -1,4 +1,5 @@
 <Solution>
+  <Project Path="EmailAPI.IntegrationTests/EmailAPI.IntegrationTests.csproj" />
   <Project Path="EmailAPI.UnitTests/EmailAPI.UnitTests.csproj" />
   <Project Path="EmailAPI/EmailAPI.csproj" />
 </Solution>

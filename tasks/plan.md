@@ -69,7 +69,7 @@ I4–I5 can be built in parallel with I1–I3; everything else is sequential.
 
 ### Phase 2: EmailAPI
 - [x] I4: EmailAPI app: `/health`, `POST /emails/welcome`, template, unit tests
-- [ ] I5: MailKit `SmtpEmailSender` + Mailpit integration tests
+- [x] I5: MailKit `SmtpEmailSender` + Mailpit integration tests
 - [ ] I6: WebAPI sends the welcome email via EmailAPI (best-effort)
 - [ ] I6b: Email MFA in WebAPI (+ EmailAPI code template)
 
