@@ -7,6 +7,7 @@ using Microsoft.OpenApi;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
+using WebAPI;
 using WebAPI.Auth;
 using WebAPI.Data;
 using WebAPI.Models;
@@ -75,6 +76,15 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
         };
     });
 builder.Services.AddHealthChecks();
+
+// Fail at startup, not on the first sign-up, if EmailAPI's address is missing.
+var emailApiBaseUrl = builder.Configuration["EmailApi:BaseUrl"]
+    ?? throw new InvalidOperationException("EmailApi:BaseUrl is not configured.");
+builder.Services.AddHttpClient<IEmailClient, EmailClient>(c =>
+{
+    c.BaseAddress = new Uri(emailApiBaseUrl);
+    c.Timeout = TimeSpan.FromSeconds(5); // sign-up waits at most this long for the welcome email
+});
 builder.Services.AddOpenApi(o => o.AddDocumentTransformer((document, _, _) =>
 {
     // Lets client tools send "Authorization: Bearer <jwt>" from /auth/token.

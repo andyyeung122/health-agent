@@ -3,6 +3,8 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Moq;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Testcontainers.PostgreSql;
@@ -26,9 +28,14 @@ public sealed class PostgresFixture : WebApplicationFactory<Program>, IAsyncLife
 
     public const string SigningKey = "integration-tests-only-signing-key-0123456789";
 
+    // Stands in for EmailAPI, so sign-ups in tests never touch the network.
+    public Mock<IEmailClient> Email { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder) => builder
         .UseSetting("ConnectionStrings:Default", _postgres.GetConnectionString())
-        .UseSetting("Jwt:SigningKey", SigningKey);
+        .UseSetting("Jwt:SigningKey", SigningKey)
+        .UseSetting("EmailApi:BaseUrl", "http://emailapi.invalid") // never called: IEmailClient is replaced below
+        .ConfigureTestServices(services => services.AddSingleton(Email.Object));
 
     // Registers a fresh user and returns a client that sends its bearer token.
     public async Task<(HttpClient Client, string Email, string Token)> CreateSignedInClient()

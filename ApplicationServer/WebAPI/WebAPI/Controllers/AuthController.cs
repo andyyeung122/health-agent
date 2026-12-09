@@ -12,15 +12,20 @@ namespace WebAPI.Controllers;
 
 [ApiController]
 [Route("auth")]
-public class AuthController(UserManager<AppUser> users, TokenService tokens, AppDbContext db, TimeProvider time) : ControllerBase
+public class AuthController(
+    UserManager<AppUser> users, TokenService tokens, AppDbContext db, TimeProvider time,
+    IEmailClient email, ILogger<AuthController> logger) : ControllerBase
 {
     [HttpPost("register")]
-    public async Task<IActionResult> Register(Credentials request)
+    public async Task<IActionResult> Register(Credentials request, CancellationToken ct)
     {
         // Plain password in; Identity validates it, salts + hashes it, and inserts the user.
         var result = await users.CreateAsync(new AppUser { UserName = request.Email, Email = request.Email }, request.Password);
         if (result.Succeeded)
+        {
+            await TrySendWelcome(request.Email, ct);
             return StatusCode(StatusCodes.Status201Created);
+        }
 
         if (result.Errors.Any(e => e.Code is "DuplicateEmail" or "DuplicateUserName"))
             return Problem(title: "An account with this email already exists.", statusCode: StatusCodes.Status409Conflict);
@@ -63,6 +68,19 @@ public class AuthController(UserManager<AppUser> users, TokenService tokens, App
         await db.UserSessions.Where(s => s.Id == sid && s.SignedOutAt == null)
             .ExecuteUpdateAsync(u => u.SetProperty(s => s.SignedOutAt, now));
         return NoContent();
+    }
+
+    // Best-effort: the account exists either way, so a mail problem must not fail sign-up.
+    private async Task TrySendWelcome(string to, CancellationToken ct)
+    {
+        try
+        {
+            await email.SendWelcomeAsync(to, ct);
+        }
+        catch (Exception ex) when (ex is HttpRequestException || (ex is TaskCanceledException && !ct.IsCancellationRequested))
+        {
+            logger.LogWarning(ex, "Welcome email was not sent; the account was created anyway."); // no address: personal data
+        }
     }
 
     // One answer for unknown email, wrong password and lockout, so none of them can be told apart.

@@ -117,15 +117,15 @@ WebApplicationFactory pointing `Smtp:*` at it.
 
 ---
 
-### - [ ] I6: WebAPI sends the welcome email (best-effort)
+### - [x] I6: WebAPI sends the welcome email (best-effort)
 
 **Description:** `IEmailClient` (typed `HttpClient`, base URL `EmailApi:BaseUrl`, short timeout) in WebAPI.
 After a successful register, call `SendWelcomeAsync`; on `HttpRequestException` or a timeout, log a warning
 without the address and still return `201`. Integration tests replace `IEmailClient` with a Moq double.
 
 **Acceptance criteria:**
-- [ ] Unit: register → exactly one `SendWelcomeAsync(email)`; the client throws → still `201`, warning logged.
-- [ ] Manual: both apps running + Mailpit (`docker compose up -d mail`, after I11's service exists; until then `docker run` Mailpit) → curl register → email in the inbox.
+- [x] Unit: register → exactly one `SendWelcomeAsync(email)`; the client throws → still `201`, warning logged.
+- [x] Manual: both apps running + Mailpit (`docker compose up -d mail`, after I11's service exists; until then `docker run` Mailpit) → curl register → email in the inbox.
 
 **Files:** `EmailClient.cs`, `Controllers/AuthController.cs`, `Program.cs`, `appsettings.Development.json`, `WebAPI.UnitTests/RegisterTests.cs` · **Scope:** S
 

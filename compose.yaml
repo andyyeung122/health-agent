@@ -35,6 +35,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
       # Local containers only; real environments get the key from Key Vault (cloud).
       Jwt__SigningKey: ${JWT_SIGNING_KEY:-local-compose-only-signing-key-not-a-secret}
+      EmailApi__BaseUrl: http://email:8080 # the email service joins Compose in I11; until then sign-up just logs a warning
     depends_on:
       migrate: { condition: service_completed_successfully }
 
