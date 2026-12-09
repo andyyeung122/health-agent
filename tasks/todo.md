@@ -131,7 +131,7 @@ without the address and still return `201`. Integration tests replace `IEmailCli
 
 ---
 
-### - [ ] I6b: Email MFA in WebAPI (+ EmailAPI code template)
+### - [x] I6b: Email MFA in WebAPI (+ EmailAPI code template)
 
 **Description:** EmailAPI: `POST /emails/mfa-code { to, code }` with its template (unit tested; the code is never logged).
 WebAPI: `MfaChallenge` and `TrustedDevice` entities + `AddMfa` migration; `/auth/token` now returns
@@ -142,16 +142,16 @@ clock comes from `TimeProvider` so tests can move time. Existing tests that need
 to a test helper that completes MFA.
 
 **Acceptance criteria:**
-- [ ] All MFA cases in the spec's Testing Strategy pass (challenge, right/wrong/expired code, 5 attempts, resend limits, trusted device, no plain text).
-- [ ] Email can't be sent → `/auth/token` returns `503`, and no session is created.
-- [ ] Manual: curl token → code in Mailpit → verify → `/me`.
+- [x] All MFA cases in the spec's Testing Strategy pass (challenge, right/wrong/expired code, 5 attempts, resend limits, trusted device, no plain text).
+- [x] Email can't be sent → `/auth/token` returns `503`, and no session is created.
+- [x] Manual: curl token → code in Mailpit → verify → `/me`.
 
 **Files:** `Models/MfaChallenge.cs`, `Models/TrustedDevice.cs`, `Data/AppDbContext.cs` + migration, `Auth/MfaService.cs`, `Controllers/AuthController.cs`, `EmailClient.cs`, EmailAPI `EmailsController.cs` + `Templates/MfaCodeEmail.cs`, tests · **Scope:** L (split into WebAPI and EmailAPI commits)
 
 ---
 
 ## Checkpoint B: sign-up sends a welcome email
-- [ ] curl register → welcome email in Mailpit; EmailAPI stopped → register still `201`; curl sign-in → MFA code in Mailpit → verify → `/me`
+- [x] curl register → welcome email in Mailpit; EmailAPI stopped → register still `201`; curl sign-in → MFA code in Mailpit → verify → `/me`
 - [ ] Review with you
 
 ---
