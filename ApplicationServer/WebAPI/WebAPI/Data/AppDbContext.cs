@@ -11,6 +11,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 {
     public DbSet<Bill> Bills => Set<Bill>();
     public DbSet<UserSession> UserSessions => Set<UserSession>();
+    public DbSet<MfaChallenge> MfaChallenges => Set<MfaChallenge>();
+    public DbSet<TrustedDevice> TrustedDevices => Set<TrustedDevice>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -27,6 +29,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
         // Required FK → indexed, and deleting a user deletes their sessions.
         modelBuilder.Entity<UserSession>().HasOne<AppUser>().WithMany().HasForeignKey(s => s.UserId);
+        modelBuilder.Entity<MfaChallenge>().HasOne<AppUser>().WithMany().HasForeignKey(c => c.UserId);
+        modelBuilder.Entity<TrustedDevice>().HasOne<AppUser>().WithMany().HasForeignKey(d => d.UserId);
 
         var bill = modelBuilder.Entity<Bill>();
 

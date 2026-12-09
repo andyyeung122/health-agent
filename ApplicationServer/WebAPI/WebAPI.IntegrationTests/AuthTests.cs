@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -51,17 +50,15 @@ public class AuthTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task Token_RightPassword_ReturnsToken_AndRecordsOneSession()
+    public async Task SignIn_ReturnsToken_AndRecordsOneSession()
     {
         var email = NewEmail();
         await Register(email, Password);
 
-        var response = await Token(email, Password);
+        var json = await fixture.SignIn(email);
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
-        Assert.False(string.IsNullOrEmpty(json.RootElement.GetProperty("accessToken").GetString()));
-        var expiresAt = json.RootElement.GetProperty("expiresAt").GetDateTimeOffset();
+        Assert.False(string.IsNullOrEmpty(json.GetProperty("accessToken").GetString()));
+        var expiresAt = json.GetProperty("expiresAt").GetDateTimeOffset();
 
         using var scope = fixture.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();

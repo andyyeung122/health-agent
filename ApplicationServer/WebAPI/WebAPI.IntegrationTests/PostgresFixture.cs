@@ -37,17 +37,36 @@ public sealed class PostgresFixture : WebApplicationFactory<Program>, IAsyncLife
         .UseSetting("EmailApi:BaseUrl", "http://emailapi.invalid") // never called: IEmailClient is replaced below
         .ConfigureTestServices(services => services.AddSingleton(Email.Object));
 
+    public const string Password = "correct horse battery";
+
+    // The newest sign-in code the mocked EmailAPI was asked to send to this address.
+    public string LastCodeSentTo(string email) => Email.Invocations.ToArray()
+        .Where(i => i.Method.Name == nameof(IEmailClient.SendMfaCodeAsync) && (string?)i.Arguments[0] == email)
+        .Select(i => (string)i.Arguments[1]!).Last();
+
+    public async Task<HttpResponseMessage> Register(string email, WebApplicationFactory<Program>? app = null) =>
+        await (app ?? this).CreateClient().PostAsJsonAsync("/auth/register", new { email, password = Password }, TestContext.Current.CancellationToken);
+
+    // Password, then the emailed code, as a browser would. Returns the verify response body.
+    public async Task<JsonElement> SignIn(string email, bool trustDevice = false, WebApplicationFactory<Program>? app = null)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var client = (app ?? this).CreateClient();
+        var started = await client.PostAsJsonAsync("/auth/token", new { email, password = Password }, ct);
+        started.EnsureSuccessStatusCode();
+        var challengeId = (await started.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("challengeId").GetGuid();
+        var verified = await client.PostAsJsonAsync("/auth/mfa/verify", new { challengeId, code = LastCodeSentTo(email), trustDevice }, ct);
+        verified.EnsureSuccessStatusCode();
+        return await verified.Content.ReadFromJsonAsync<JsonElement>(ct);
+    }
+
     // Registers a fresh user and returns a client that sends its bearer token.
     public async Task<(HttpClient Client, string Email, string Token)> CreateSignedInClient()
     {
-        var ct = TestContext.Current.CancellationToken;
         var email = $"user-{Guid.NewGuid():N}@example.com";
-        var credentials = new { email, password = "correct horse battery" };
+        (await Register(email)).EnsureSuccessStatusCode();
+        var token = (await SignIn(email)).GetProperty("accessToken").GetString()!;
         var client = CreateClient();
-        (await client.PostAsJsonAsync("/auth/register", credentials, ct)).EnsureSuccessStatusCode();
-        var response = await client.PostAsJsonAsync("/auth/token", credentials, ct);
-        response.EnsureSuccessStatusCode();
-        var token = (await response.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("accessToken").GetString()!;
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return (client, email, token);
     }
