@@ -64,15 +64,15 @@ lifetime and signature, with `ClockSkew` 30 s, plus an `OnTokenValidated` check 
 
 ---
 
-### - [ ] I3b: OpenAPI document for WebAPI (Development only)
+### - [x] I3b: OpenAPI document for WebAPI (Development only)
 
 **Description:** Add `Microsoft.AspNetCore.OpenApi` (10.x, the built-in generator, not Swashbuckle). `AddOpenApi()` with a
 document transformer that declares the `Bearer` (JWT) security scheme; `MapOpenApi()` only when
 `app.Environment.IsDevelopment()`. No UI package: the JSON at `/openapi/v1.json` is enough to import into a client tool.
 
 **Acceptance criteria:**
-- [ ] Development: `GET /openapi/v1.json` → `200`, lists `/bills`, `/me`, `/auth/*`, and declares the `Bearer` scheme.
-- [ ] Production: `GET /openapi/v1.json` → `404`.
+- [x] Development: `GET /openapi/v1.json` → `200`, lists `/bills`, `/me`, `/auth/*`, and declares the `Bearer` scheme.
+- [x] Production: `GET /openapi/v1.json` → `404`.
 
 **Verification:** `dotnet test --solution ApplicationServer/WebAPI/WebAPI.slnx`; open `/openapi/v1.json` under `dotnet run`
 
@@ -81,7 +81,7 @@ document transformer that declares the `Bearer` (JWT) security scheme; `MapOpenA
 ---
 
 ## Checkpoint A: API auth works with curl
-- [ ] Register → token → `/me` + `/bills` via curl; all WebAPI tests green
+- [x] Register → token → `/me` + `/bills` via curl; all WebAPI tests green
 - [ ] Review with you
 
 ---

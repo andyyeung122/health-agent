@@ -61,10 +61,10 @@ I4–I5 can be built in parallel with I1–I3; everything else is sequential.
 - [x] I1: Identity schema + `AddIdentity` migration
 - [x] I2: `POST /auth/register`, `POST /auth/token`, `TokenService`
 - [x] I3: JWT validation; `GET /me`; `/bills` requires a token
-- [ ] I3b: OpenAPI document (`/openapi/v1.json`, Development only, Bearer scheme)
+- [x] I3b: OpenAPI document (`/openapi/v1.json`, Development only, Bearer scheme)
 
 ### Checkpoint A: API auth works with curl
-- [ ] Register → token → `/me` and `/bills` by curl; all WebAPI tests green
+- [x] Register → token → `/me` and `/bills` by curl; all WebAPI tests green
 - [ ] Review with you
 
 ### Phase 2: EmailAPI
