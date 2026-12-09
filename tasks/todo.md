@@ -88,7 +88,7 @@ document transformer that declares the `Bearer` (JWT) security scheme; `MapOpenA
 
 ## Phase 2: EmailAPI
 
-### - [ ] I4: EmailAPI app: endpoint, template, unit tests
+### - [x] I4: EmailAPI app: endpoint, template, unit tests
 
 **Description:** New `ApplicationServer/EmailAPI/` (same layout as WebAPI): `EmailAPI.slnx`,
 `Directory.Build.props`, the web project (controllers, `/health`, port 5300), and `EmailAPI.UnitTests`.
@@ -96,8 +96,8 @@ document transformer that declares the `Bearer` (JWT) security scheme; `MapOpenA
 An `SmtpException`-type failure becomes `502` ProblemDetails with no server details.
 
 **Acceptance criteria:**
-- [ ] Unit (Moq `IEmailSender`): valid → `204` and one send with the right recipient and subject; invalid address → `400` and no send; sender throws → `502`, body without exception text.
-- [ ] `dotnet run` → `curl localhost:5300/health` → `Healthy`.
+- [x] Unit (Moq `IEmailSender`): valid → `204` and one send with the right recipient and subject; invalid address → `400` and no send; sender throws → `502`, body without exception text.
+- [x] `dotnet run` → `curl localhost:5300/health` → `Healthy`.
 
 **Files:** `ApplicationServer/EmailAPI/*` (slnx, props, project, `Controllers/EmailsController.cs`, `IEmailSender.cs`, `Templates/WelcomeEmail.cs`, UnitTests) · **Scope:** M
 
