@@ -247,7 +247,7 @@ cookie to `/api/me` and redirects on `401`. The header shows the email + a sign-
 
 ## Checkpoint C: full flow in the dev loop
 - [x] Spec criteria 1–8, 10–12 pass with the four terminals *(1–4, 8, 10 (DB row) and 12 live in a browser; 5, 6, 7, 10 (replay) and 11 by the integration tests)*
-- [ ] Review with you
+- [x] Review with you
 
 ---
 
@@ -267,7 +267,7 @@ CI:
 
 **Acceptance criteria:**
 - [ ] `docker compose up --build --wait` from an empty volume; spec criteria 1–12 in the browser against containers.
-- [ ] `docker compose ps` publishes only 3000, 5433, 8025.
+- [x] `docker compose ps` publishes only 3000, 5433, 8025. *(from `docker compose config`; the images still need building)*
 - [ ] `actionlint` clean; the stack smoke test passes locally from a clean clone.
 
 **Files:** `ApplicationServer/EmailAPI/Dockerfile`, `compose.yaml`, `.github/workflows/ci.yml` · **Scope:** M

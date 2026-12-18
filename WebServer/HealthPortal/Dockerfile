@@ -15,6 +15,9 @@ RUN dotnet publish WebServer/HealthPortal/HealthPortal/HealthPortal.csproj -c Re
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 COPY --from=build /app .
+# Data Protection keys (which decrypt the cookies) go here; compose.yaml mounts a named volume on it.
+# Created as root and handed to the app user, so the volume starts out writable by the non-root process.
+RUN mkdir /keys && chown $APP_UID /keys
 USER $APP_UID
 # Listens on 8080; Api__BaseUrl must point at the WebAPI (set in compose.yaml).
 ENTRYPOINT ["dotnet", "HealthPortal.dll"]

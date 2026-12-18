@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using HealthPortal;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -13,6 +14,12 @@ var apiBaseUrl = builder.Configuration["Api:BaseUrl"]
 builder.Services.AddControllers(o => o.Filters.Add<CsrfFilter>()).AddJsonOptions(o =>
     o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
 builder.Services.AddHealthChecks();
+
+// Containers persist the keys that decrypt the cookies, so a restart doesn't sign everyone out.
+// Unset (the dev loop): the default per-user key store.
+// shortcut: the keys sit unencrypted on the volume; protect them with Key Vault in the cloud delta.
+if (builder.Configuration["DataProtection:KeysPath"] is { Length: > 0 } keysPath)
+    builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(keysPath));
 
 // .NET 10 answers 401/403 (no login redirect) for [ApiController] endpoints by itself.
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(o =>

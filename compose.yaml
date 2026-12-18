@@ -35,15 +35,34 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
       # Local containers only; real environments get the key from Key Vault (cloud).
       Jwt__SigningKey: ${JWT_SIGNING_KEY:-local-compose-only-signing-key-not-a-secret}
-      EmailApi__BaseUrl: http://email:8080 # the email service joins Compose in I11; until then sign-up just logs a warning
+      EmailApi__BaseUrl: http://email:8080
     depends_on:
       migrate: { condition: service_completed_successfully }
+      email: { condition: service_started }
+
+  # Catches every email locally: inbox at http://localhost:8025. SMTP (1025) stays on the Compose network.
+  mail:
+    image: axllent/mailpit:v1.34.1
+    ports: ["8025:8025"]
+
+  # Not published: only services on the Compose network can ask it to send email (spec decision 2).
+  email:
+    build: { context: ., dockerfile: ApplicationServer/EmailAPI/Dockerfile }
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      Smtp__Host: mail
+      Smtp__Port: 1025
+      Smtp__UseTls: false # Mailpit speaks plain SMTP; a real provider (cloud) uses STARTTLS
+    depends_on: [mail]
 
   portal:
     build: { context: ., dockerfile: WebServer/HealthPortal/Dockerfile }
     environment:
       Api__BaseUrl: http://api:8080
       ASPNETCORE_ENVIRONMENT: Production
+      DataProtection__KeysPath: /keys
+    volumes:
+      - portal-keys:/keys
     depends_on: [api]
 
   web:
@@ -61,3 +80,4 @@ services:
 
 volumes:
   health-db-data:
+  portal-keys:

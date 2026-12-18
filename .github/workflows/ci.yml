@@ -20,6 +20,7 @@ jobs:
           dotnet-version: '10.0.x'
       # Integration tests start their own Postgres via Testcontainers (Docker is preinstalled).
       - run: dotnet test --solution ApplicationServer/WebAPI/WebAPI.slnx
+      - run: dotnet test --solution ApplicationServer/EmailAPI/EmailAPI.slnx
       - run: dotnet test --solution WebServer/HealthPortal/HealthPortal.slnx
 
   web:
@@ -46,8 +47,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: docker compose up --build --wait
-      - name: Dashboard shows a seeded bill
-        run: curl -fsS http://localhost:3000 | grep -q "Northgate Imaging"
+      - name: Sign-in page serves, and / redirects there without a cookie
+        run: |
+          curl -fsS -o /dev/null http://localhost:3000/sign-in
+          curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' http://localhost:3000/ | grep -qE '^307 .*/sign-in$'
+      - name: Register, MFA code from Mailpit, bills with the token, welcome email
+        run: >-
+          docker run --rm --network health-agent_default -v "$PWD/scripts:/scripts:ro"
+          curlimages/curl:8.17.0 sh /scripts/stack-smoke.sh
       - name: Container logs
         if: failure()
         run: docker compose logs
