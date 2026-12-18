@@ -82,8 +82,8 @@ I4–I5 can be built in parallel with I1–I3; everything else is sequential.
 - [x] I8: Bearer forwarding; `/api/bills` requires the session; HealthPortal.IntegrationTests
 
 ### Phase 4: Next.js
-- [ ] I9: Cookie relay + Server Actions + `/sign-in`, `/sign-up`
-- [ ] I9b: MFA step in the BFF and Next.js
+- [x] I9: Cookie relay + Server Actions + `/sign-in`, `/sign-up`
+- [x] I9b: MFA step in the BFF and Next.js
 - [ ] I10: `proxy.ts`, `getCurrentUser()`, header, bills with session
 
 ### Checkpoint C: full flow in the dev loop

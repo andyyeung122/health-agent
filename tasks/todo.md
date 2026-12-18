@@ -196,23 +196,23 @@ forwarding test).
 
 ## Phase 4: Next.js
 
-### - [ ] I9: Cookie relay, Server Actions, sign-in/sign-up pages
+### - [x] I9: Cookie relay, Server Actions, sign-in/sign-up pages
 
 **Description:** First prove the relay: a `signIn` Server Action calls the BFF, copies `ha_session` from
 `Set-Cookie` via `cookies().set()` (same attributes), and `redirect("/")`. Then `signUp` and `signOut`
 (the latter calls the BFF and deletes the cookie). Pages `/sign-in` and `/sign-up`: labelled fields,
 `useActionState` errors with `role="alert"`, a link between the two, client-side `minLength=12`.
 
-**Acceptance criteria:** *(checked in I9b: every new browser needs the code first)*
+**Acceptance criteria:**
 - [x] After signing in, the browser holds `ha_session` (HttpOnly) and no JWT anywhere.
 - [x] Vitest: both forms render labelled inputs and show a server error message.
-- [ ] `npm run build` still shows `○ /about`.
+- [x] `npm run build` still shows `○ /about`.
 
 **Files:** `web/app/actions/auth.ts`, `web/app/sign-in/page.tsx`, `web/app/sign-up/page.tsx`, `web/components/AuthForm.tsx` (+ `.test.tsx`), `web/lib/bff.ts` · **Scope:** M
 
 ---
 
-### - [ ] I9b: MFA step in the BFF and Next.js
+### - [x] I9b: MFA step in the BFF and Next.js
 
 **Description:** BFF: `/api/auth/sign-in` handles `mfa_required` (sets the encrypted `ha_mfa` cookie, 10 min),
 `/api/auth/mfa/verify` (sets `ha_session` and, when trusted, `ha_device` for 30 days; clears `ha_mfa`),
@@ -221,9 +221,9 @@ forwarding test).
 with `role="alert"`); Server Actions relay all three cookies like `ha_session`.
 
 **Acceptance criteria:**
-- [ ] BFF integration: MFA-required sign-in sets only `ha_mfa`; verify sets `ha_session` (+ `ha_device`); a trusted device signs in without MFA.
-- [ ] Vitest: the verify form renders its labels, the checkbox defaults to checked, and errors show.
-- [ ] Manual (dev loop): spec criterion 12.
+- [x] BFF integration: MFA-required sign-in sets only `ha_mfa`; verify sets `ha_session` (+ `ha_device`); a trusted device signs in without MFA.
+- [x] Vitest: the verify form renders its labels, the checkbox defaults to checked, and errors show.
+- [x] Manual (dev loop): spec criterion 12.
 
 **Files:** HealthPortal `Controllers/AuthController.cs`, `ApiClient.cs`, tests; `web/app/sign-in/verify/page.tsx`, `web/app/actions/auth.ts`, `web/components/VerifyCodeForm.tsx` (+ test) · **Scope:** M
 
