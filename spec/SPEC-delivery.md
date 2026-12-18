@@ -75,9 +75,10 @@ git tag v0.1.0 && git push origin v0.1.0      # runs the workflow
 ```
 .dockerignore                         → keeps bin/, obj/, node_modules/, .next/, .git/, .env* out of builds
 .config/dotnet-tools.json             → pins dotnet-ef 10.0.15
-compose.yaml                          → db, migrate, api, portal, web
+compose.yaml                          → db, migrate, api, portal, web (+ mail, email: identity)
 ApplicationServer/WebAPI/Dockerfile   → stages: build → bundle (migration bundle) → runtime
 WebServer/HealthPortal/Dockerfile     → stages: build → runtime
+ApplicationServer/EmailAPI/Dockerfile → stages: build → runtime (added by identity)
 web/Dockerfile                        → stages: deps → build → runtime (standalone)
 .github/workflows/ci.yml              → jobs: dotnet, web, stack (compose smoke test)
 ```
@@ -94,8 +95,11 @@ and `global.json` apply to every .NET build.
 | portal | `Api__BaseUrl` | `http://api:8080` |
 | web | `BFF_URL` | `http://portal:8080` |
 | api, portal | `ASPNETCORE_ENVIRONMENT` | `Production` (containers behave like the real thing; dev settings files are not used) |
+| api | `Jwt__SigningKey`, `EmailApi__BaseUrl` | `${JWT_SIGNING_KEY:-<local-only default>}`, `http://email:8080` (identity) |
+| portal | `DataProtection__KeysPath` | `/keys`, on the `portal-keys` named volume, so a restart doesn't sign everyone out (identity) |
+| email | `Smtp__Host`, `Smtp__Port`, `Smtp__UseTls` | `mail`, `1025`, `false` (Mailpit; identity) |
 
-Ports published to your machine: **only `3000` (web) and `5433` (db, mapped to its internal 5432)**. The api and portal are
+Ports published to your machine: **only `3000` (web), `5433` (db, mapped to its internal 5432) and `8025` (Mailpit's inbox, added by identity)**. The api, portal and email services are
 reachable only inside the Compose network, which mirrors the rule that the browser never calls
 them. (`docker compose exec` still gets you in for debugging.)
 
@@ -112,7 +116,7 @@ on:
 |---|---|
 | `dotnet` | setup .NET 10 → `dotnet tool restore` → build and test both solutions (Testcontainers uses the runner's Docker) |
 | `web` | setup Node 26 → `npm ci` → lint → test → build |
-| `stack` | needs `dotnet` and `web` → `docker compose up --build --wait` → `curl localhost:3000` must contain "Northgate Imaging" → `docker compose down -v` |
+| `stack` | needs `dotnet` and `web` → `docker compose up --build --wait` → `/sign-in` serves and `/` redirects to it → `scripts/stack-smoke.sh` in a curl container on the Compose network (register → MFA code from Mailpit → verify → `/bills` contains "Northgate Imaging" → welcome email listed; updated by identity) → `docker compose down -v` |
 
 No images are pushed anywhere yet. Pushing versioned images to Azure Container Registry
 belongs to `cloud`.
@@ -159,7 +163,7 @@ This module adds no application logic, so it adds no unit tests. Its checks are:
   Read every new migration's SQL before merging (`dotnet ef migrations script <previous> <new>`);
   tests on an empty database can't catch a rename scaffolded as drop + add, or a data transform.
 - **Ask first:** pushing images to any registry; adding repository secrets; changing the
-  workflow triggers; publishing ports other than 3000 and 5433.
+  workflow triggers; publishing ports other than 3000, 5433 and 8025 (Mailpit, identity).
 - **Never:** bake secrets or `.env*` files into an image; use the Compose dev password anywhere
   but local; let CI deploy (that's `cloud`); auto-migrate the database from the app on startup.
 

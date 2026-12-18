@@ -50,20 +50,26 @@ static-vs-dynamic rendering difference in Next.js.
 ## Commands
 
 ```bash
-# one-time setup (updated by `delivery`: Compose db on host port 5433, local dotnet-ef manifest)
+# one-time setup (updated by `delivery`: Compose db on host port 5433, local dotnet-ef manifest;
+# by `identity`: JWT signing key, Mailpit)
 docker compose up -d db
 dotnet tool restore
 dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5433;Database=health_agent;Username=postgres;Password=postgres" --project ApplicationServer/WebAPI/WebAPI
+dotnet user-secrets set "Jwt:SigningKey" "$(openssl rand -base64 48)" --project ApplicationServer/WebAPI/WebAPI  # 32+ bytes, this machine only
 dotnet ef database update --project ApplicationServer/WebAPI/WebAPI
 
-# dev: three terminals
+# dev: Mailpit (catches every email; inbox at http://localhost:8025) + four terminals
+docker run -d --name mailpit-dev -p 1025:1025 -p 8025:8025 axllent/mailpit:v1.34.1
+dotnet run --project ApplicationServer/EmailAPI/EmailAPI # http://localhost:5300 (sends to Mailpit on 1025)
 dotnet run --project ApplicationServer/WebAPI/WebAPI     # http://localhost:5200
 dotnet run --project WebServer/HealthPortal/HealthPortal # http://localhost:5100
-npm run dev --prefix web                                 # http://localhost:3000
+npm run dev --prefix web                                 # http://localhost:3000 (sign-in codes arrive in Mailpit)
 
-# build, test, lint (one solution per .NET app)
+# build, test, lint (one solution per .NET app; integration tests need Docker running)
 dotnet build ApplicationServer/WebAPI/WebAPI.slnx
-dotnet test --solution ApplicationServer/WebAPI/WebAPI.slnx   # integration tests need Docker running
+dotnet test --solution ApplicationServer/WebAPI/WebAPI.slnx
+dotnet build ApplicationServer/EmailAPI/EmailAPI.slnx
+dotnet test --solution ApplicationServer/EmailAPI/EmailAPI.slnx
 dotnet build WebServer/HealthPortal/HealthPortal.slnx
 dotnet test --solution WebServer/HealthPortal/HealthPortal.slnx
 npm run lint --prefix web
