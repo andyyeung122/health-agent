@@ -36,13 +36,48 @@ public class ApiClientTests
         await Assert.ThrowsAsync<HttpRequestException>(() => client.GetBillsAsync(TestContext.Current.CancellationToken));
     }
 
+    private static ApiClient ClientFor(StubHandler handler) => new(new HttpClient(handler) { BaseAddress = new Uri("http://api.test") });
+
+    [Fact]
+    public async Task GetTokenAsync_ParsesOk_AndMapsWebApi401ToNull()
+    {
+        var ok = await ClientFor(new StubHandler(HttpStatusCode.OK,
+            """{"status":"ok","accessToken":"jwt-value","expiresAt":"2026-12-18T13:00:00+00:00"}""")).GetTokenAsync("a@example.com", "pw", TestContext.Current.CancellationToken);
+        var wrong = await ClientFor(new StubHandler(HttpStatusCode.Unauthorized, "{}")).GetTokenAsync("a@example.com", "pw", TestContext.Current.CancellationToken);
+
+        Assert.Equal(new TokenResult("ok", "jwt-value", new DateTimeOffset(2026, 12, 18, 13, 0, 0, TimeSpan.Zero), null), ok);
+        Assert.Null(wrong);
+    }
+
+    [Fact]
+    public async Task RegisterAsync_ReturnsWebApisConflictProblem()
+    {
+        var problem = await ClientFor(new StubHandler(HttpStatusCode.Conflict,
+            """{"title":"An account with this email already exists.","status":409}""")).RegisterAsync("a@example.com", "pw", TestContext.Current.CancellationToken);
+
+        Assert.Equal((409, "An account with this email already exists."), (problem?.Status, problem?.Title));
+    }
+
+    [Fact]
+    public async Task SignOutAsync_SendsTheTokenAsBearer()
+    {
+        var handler = new StubHandler(HttpStatusCode.NoContent, "");
+
+        await ClientFor(handler).SignOutAsync("jwt-value", TestContext.Current.CancellationToken);
+
+        Assert.Equal(new Uri("http://api.test/auth/sign-out"), handler.RequestedUri);
+        Assert.Equal("Bearer jwt-value", handler.Authorization);
+    }
+
     private sealed class StubHandler(HttpStatusCode status, string body) : HttpMessageHandler
     {
         public Uri? RequestedUri { get; private set; }
+        public string? Authorization { get; private set; }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             RequestedUri = request.RequestUri;
+            Authorization = request.Headers.Authorization?.ToString();
             return Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") });
         }
     }

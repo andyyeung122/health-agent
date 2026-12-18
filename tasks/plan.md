@@ -78,7 +78,7 @@ I4–I5 can be built in parallel with I1–I3; everything else is sequential.
 - [ ] Review with you
 
 ### Phase 3: BFF session
-- [ ] I7: Cookie auth + `/api/auth/*` + `/api/me`
+- [x] I7: Cookie auth + `/api/auth/*` + `/api/me`
 - [ ] I8: Bearer forwarding; `/api/bills` requires the session; HealthPortal.IntegrationTests
 
 ### Phase 4: Next.js

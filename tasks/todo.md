@@ -82,7 +82,7 @@ document transformer that declares the `Bearer` (JWT) security scheme; `MapOpenA
 
 ## Checkpoint A: API auth works with curl
 - [x] Register → token → `/me` + `/bills` via curl; all WebAPI tests green
-- [ ] Review with you
+- [x] Review with you
 
 ---
 
@@ -152,13 +152,13 @@ to a test helper that completes MFA.
 
 ## Checkpoint B: sign-up sends a welcome email
 - [x] curl register → welcome email in Mailpit; EmailAPI stopped → register still `201`; curl sign-in → MFA code in Mailpit → verify → `/me`
-- [ ] Review with you
+- [x] Review with you
 
 ---
 
 ## Phase 3: BFF session
 
-### - [ ] I7: Cookie auth, `/api/auth/*`, `/api/me`
+### - [x] I7: Cookie auth, `/api/auth/*`, `/api/me`
 
 **Description:** Cookie authentication (`ha_session`, HttpOnly, SameSite=Lax, Secure outside Development,
 1-hour absolute expiry, `401` instead of redirects). `AuthController`: sign-up (register, then sign in),
@@ -167,10 +167,10 @@ sign-in (stores the JWT in the auth properties, per the spec's code snippet), si
 gains `RegisterAsync`, `GetTokenAsync` and `SignOutAsync`.
 
 **Acceptance criteria:**
-- [ ] Unit (Moq `IApiClient`): sign-in success signs in with the token stored; a WebAPI `401` → generic `401`; sign-up `409` passes through.
-- [ ] Cookie lifetime equals the token's `expiresAt`.
-- [ ] Unit: sign-out calls `SignOutAsync` with the stored token and clears the cookie; if WebAPI throws, the cookie is still cleared.
-- [ ] Sign-in stores a random CSRF token in the session; `/api/me` returns it.
+- [x] Unit (Moq `IApiClient`): sign-in success signs in with the token stored; a WebAPI `401` → generic `401`; sign-up `409` passes through.
+- [x] Cookie lifetime equals the token's `expiresAt`.
+- [x] Unit: sign-out calls `SignOutAsync` with the stored token and clears the cookie; if WebAPI throws, the cookie is still cleared.
+- [x] Sign-in stores a random CSRF token in the session; `/api/me` returns it.
 
 **Files:** `Program.cs`, `Controllers/AuthController.cs`, `ApiClient.cs`, `UnitTests/AuthControllerTests.cs`, `UnitTests/ApiClientTests.cs` · **Scope:** M
 
