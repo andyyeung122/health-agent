@@ -42,8 +42,8 @@ public class ApiClientTests
     public async Task GetTokenAsync_ParsesOk_AndMapsWebApi401ToNull()
     {
         var ok = await ClientFor(new StubHandler(HttpStatusCode.OK,
-            """{"status":"ok","accessToken":"jwt-value","expiresAt":"2026-12-18T13:00:00+00:00"}""")).GetTokenAsync("a@example.com", "pw", TestContext.Current.CancellationToken);
-        var wrong = await ClientFor(new StubHandler(HttpStatusCode.Unauthorized, "{}")).GetTokenAsync("a@example.com", "pw", TestContext.Current.CancellationToken);
+            """{"status":"ok","accessToken":"jwt-value","expiresAt":"2026-12-18T13:00:00+00:00"}""")).GetTokenAsync("a@example.com", "pw", null, TestContext.Current.CancellationToken);
+        var wrong = await ClientFor(new StubHandler(HttpStatusCode.Unauthorized, "{}")).GetTokenAsync("a@example.com", "pw", null, TestContext.Current.CancellationToken);
 
         Assert.Equal(new TokenResult("ok", "jwt-value", new DateTimeOffset(2026, 12, 18, 13, 0, 0, TimeSpan.Zero), null), ok);
         Assert.Null(wrong);

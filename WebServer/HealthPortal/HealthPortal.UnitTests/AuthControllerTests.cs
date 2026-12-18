@@ -1,11 +1,14 @@
 using System.Security.Claims;
 using HealthPortal.Controllers;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Moq;
 
 namespace HealthPortal.UnitTests;
@@ -28,15 +31,19 @@ public class AuthControllerTests
 
     private AuthController CreateController(ClaimsPrincipal? user = null)
     {
-        var services = new ServiceCollection().AddSingleton(_auth.Object);
+        var services = new ServiceCollection().AddLogging();
         services.AddControllers(); // ProblemDetailsFactory, used by Problem()
-        return new(_api.Object, NullLogger<AuthController>.Instance)
+        services.AddAuthentication().AddCookie(); // cookie options + Data Protection, as in Program.cs
+        services.AddSingleton(_auth.Object);      // registered last, so it replaces the real sign-in service
+        var provider = services.BuildServiceProvider();
+        return new(_api.Object, provider.GetRequiredService<IDataProtectionProvider>(),
+            provider.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>(), NullLogger<AuthController>.Instance)
         {
         ControllerContext = new ControllerContext
         {
             HttpContext = new DefaultHttpContext
             {
-                RequestServices = services.BuildServiceProvider(),
+                RequestServices = provider,
                 User = user ?? new ClaimsPrincipal(),
             },
         },
@@ -44,7 +51,7 @@ public class AuthControllerTests
     }
 
     private void TokenIs(TokenResult? result) =>
-        _api.Setup(a => a.GetTokenAsync(Email, Password, It.IsAny<CancellationToken>())).ReturnsAsync(result);
+        _api.Setup(a => a.GetTokenAsync(Email, Password, null, It.IsAny<CancellationToken>())).ReturnsAsync(result);
 
     private static int? StatusOf(IActionResult result) => Assert.IsAssignableFrom<IStatusCodeActionResult>(result).StatusCode;
 
@@ -88,20 +95,45 @@ public class AuthControllerTests
     }
 
     [Fact]
-    public async Task SignIn_MfaRequired_SetsNoSessionCookie()
+    public async Task SignIn_MfaRequired_SetsOnlyTheEncryptedMfaCookie()
     {
-        TokenIs(new TokenResult("mfa_required", null, null, Guid.NewGuid()));
+        var challengeId = Guid.NewGuid();
+        TokenIs(new TokenResult("mfa_required", null, null, challengeId));
+        var controller = CreateController();
 
-        var result = await CreateController().SignIn(new Credentials(Email, Password), Ct);
+        var result = await controller.SignIn(new Credentials(Email, Password), Ct);
 
         Assert.Equal(StatusCodes.Status200OK, StatusOf(result));
         Assert.Empty(_signIns);
+        var cookie = Assert.Single(controller.Response.Headers.SetCookie.ToArray())!;
+        Assert.StartsWith("ha_mfa=", cookie);
+        Assert.Contains("httponly", cookie);
+        Assert.DoesNotContain(challengeId.ToString(), cookie);
+        Assert.DoesNotContain(Email, Uri.UnescapeDataString(cookie));
+    }
+
+    [Fact]
+    public async Task SignIn_CodeEmailFails_Returns503()
+    {
+        _api.Setup(a => a.GetTokenAsync(Email, Password, null, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new HttpRequestException("503", null, System.Net.HttpStatusCode.ServiceUnavailable));
+
+        Assert.Equal(StatusCodes.Status503ServiceUnavailable, StatusOf(await CreateController().SignIn(new Credentials(Email, Password), Ct)));
+    }
+
+    [Fact]
+    public async Task VerifyMfa_WithoutTheMfaCookie_Returns401_WithoutCallingWebApi()
+    {
+        var result = await CreateController().VerifyMfa(new MfaCodeRequest("AB3D5FGH", true), Ct);
+
+        Assert.Equal(StatusCodes.Status401Unauthorized, StatusOf(result));
+        _api.Verify(a => a.VerifyMfaAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
     public async Task SignIn_WebApiDown_Returns502()
     {
-        _api.Setup(a => a.GetTokenAsync(Email, Password, It.IsAny<CancellationToken>())).ThrowsAsync(new HttpRequestException("refused"));
+        _api.Setup(a => a.GetTokenAsync(Email, Password, null, It.IsAny<CancellationToken>())).ThrowsAsync(new HttpRequestException("refused"));
 
         Assert.Equal(StatusCodes.Status502BadGateway, StatusOf(await CreateController().SignIn(new Credentials(Email, Password), Ct)));
     }
@@ -116,7 +148,7 @@ public class AuthControllerTests
 
         Assert.Equal(StatusCodes.Status409Conflict, StatusOf(result));
         Assert.Equal("An account with this email already exists.", Assert.IsType<ProblemDetails>(Assert.IsType<ObjectResult>(result).Value).Title);
-        _api.Verify(a => a.GetTokenAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        _api.Verify(a => a.GetTokenAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]

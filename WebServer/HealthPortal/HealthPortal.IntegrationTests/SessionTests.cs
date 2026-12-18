@@ -95,6 +95,28 @@ public class SessionTests : IDisposable
     }
 
     [Fact]
+    public async Task ReplayingACookieCopiedBeforeSignOut_Gets401()
+    {
+        var client = _app.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
+        var signIn = await SignIn(client);
+        var cookie = signIn.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith("ha_session=")).Split(';')[0];
+        HttpRequestMessage WithCookie(HttpMethod method, string path)
+        {
+            var request = new HttpRequestMessage(method, path);
+            request.Headers.Add("Cookie", cookie);
+            return request;
+        }
+        var me = await (await client.SendAsync(WithCookie(HttpMethod.Get, "/api/me"), Ct)).Content.ReadFromJsonAsync<JsonElement>(Ct);
+        var signOut = WithCookie(HttpMethod.Post, "/api/auth/sign-out");
+        signOut.Headers.Add("X-CSRF-Token", me.GetProperty("csrfToken").GetString());
+        Assert.Equal(HttpStatusCode.NoContent, (await client.SendAsync(signOut, Ct)).StatusCode);
+
+        var replay = await client.SendAsync(WithCookie(HttpMethod.Get, "/api/me"), Ct);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, replay.StatusCode);
+    }
+
+    [Fact]
     public async Task Session_EndsWhenTheTokenExpires()
     {
         _webApi.Lifetime = TimeSpan.FromMinutes(1);
@@ -120,6 +142,73 @@ public class SessionTests : IDisposable
         Assert.Null(_webApi.SignOutAuthorization);
     }
 
+    private static string[] CookieNames(HttpResponseMessage response) =>
+        response.Headers.TryGetValues("Set-Cookie", out var values) ? [.. values.Select(v => v[..v.IndexOf('=')])] : [];
+
+    private static Task<HttpResponseMessage> SignIn(HttpClient client) =>
+        client.PostAsJsonAsync("/api/auth/sign-in", new { email = "a@example.com", password = "correct horse battery" }, Ct);
+
+    private static Task<HttpResponseMessage> Verify(HttpClient client, string code, bool trustDevice = true) =>
+        client.PostAsJsonAsync("/api/auth/mfa/verify", new { code, trustDevice }, Ct);
+
+    [Fact]
+    public async Task MfaRequired_SignIn_SetsOnlyTheMfaCookie()
+    {
+        _webApi.RequireMfa = true;
+        var client = _app.CreateClient();
+
+        var response = await SignIn(client);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True((await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("mfaRequired").GetBoolean());
+        Assert.Equal(["ha_mfa"], CookieNames(response));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/me", Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Verify_WrongCode_Returns401_AndTheChallengeCanBeRetried()
+    {
+        _webApi.RequireMfa = true;
+        var client = _app.CreateClient();
+        await SignIn(client);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Verify(client, "WRONGCDE")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await Verify(client, StubWebApi.RightCode)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Verify_SetsSessionAndDeviceCookies_ClearsMfa_AndTheDeviceThenSkipsMfa()
+    {
+        _webApi.RequireMfa = true;
+        var client = _app.CreateClient();
+        await SignIn(client);
+
+        var verified = await Verify(client, StubWebApi.RightCode);
+
+        Assert.Equal(HttpStatusCode.NoContent, verified.StatusCode);
+        Assert.Equal(["ha_device", "ha_mfa", "ha_session"], CookieNames(verified).Order());
+        Assert.DoesNotContain(verified.Headers.GetValues("Set-Cookie"), c => c.Contains(StubWebApi.DeviceSecret));
+        var me = await client.GetFromJsonAsync<JsonElement>("/api/me", Ct);
+        Assert.Equal("a@example.com", me.GetProperty("email").GetString());
+
+        Assert.Equal(HttpStatusCode.NoContent, (await SignOut(client, me.GetProperty("csrfToken").GetString())).StatusCode);
+        var again = await SignIn(client);
+        Assert.Equal(HttpStatusCode.NoContent, again.StatusCode); // trusted: straight to a session
+        Assert.Equal(StubWebApi.DeviceSecret, _webApi.LastDeviceToken);
+    }
+
+    [Fact]
+    public async Task Verify_WithoutTrust_SetsNoDeviceCookie()
+    {
+        _webApi.RequireMfa = true;
+        var client = _app.CreateClient();
+        await SignIn(client);
+
+        var verified = await Verify(client, StubWebApi.RightCode, trustDevice: false);
+
+        Assert.Equal(["ha_mfa", "ha_session"], CookieNames(verified).Order());
+    }
+
     [Fact]
     public async Task TwoSessions_GetDifferentCsrfTokens()
     {
@@ -136,24 +225,53 @@ public class SessionTests : IDisposable
     private sealed class StubWebApi : HttpMessageHandler
     {
         public const string AccessToken = "stub-jwt-for-tests";
+        public const string RightCode = "AB3D5FGH";
+        public const string DeviceSecret = "stub-device-secret";
+        public static readonly Guid ChallengeId = Guid.NewGuid();
+        public bool RequireMfa { get; set; } // like WebAPI for an untrusted browser
         public TimeSpan Lifetime { get; set; } = TimeSpan.FromHours(1);
         public Func<DateTimeOffset> Now { get; set; } = () => DateTimeOffset.UtcNow;
         public string? BillsAuthorization { get; private set; }
         public string? SignOutAuthorization { get; private set; }
+        public string? LastDeviceToken { get; private set; }
+        private bool _signedOut; // like user_sessions.signed_out_at for the one stub session
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             var auth = request.Headers.Authorization?.ToString();
+            var json = request.Content is null ? default : JsonDocument.Parse(await request.Content.ReadAsStringAsync(ct)).RootElement;
+            var signedIn = new { status = "ok", accessToken = AccessToken, expiresAt = Now() + Lifetime };
             var (status, body) = request.RequestUri!.AbsolutePath switch
             {
-                "/auth/token" => (HttpStatusCode.OK, JsonSerializer.Serialize(new { status = "ok", accessToken = AccessToken, expiresAt = Now() + Lifetime })),
+                "/auth/token" => TokenAnswer(json.GetProperty("deviceToken").GetString()),
+                "/auth/mfa/verify" when json.GetProperty("challengeId").GetGuid() == ChallengeId && json.GetProperty("code").GetString() == RightCode =>
+                    (HttpStatusCode.OK, JsonSerializer.Serialize(json.GetProperty("trustDevice").GetBoolean()
+                        ? new { accessToken = AccessToken, expiresAt = Now() + Lifetime, deviceToken = (string?)DeviceSecret, deviceExpiresAt = (DateTimeOffset?)Now().AddDays(30) }
+                        : new { accessToken = AccessToken, expiresAt = Now() + Lifetime, deviceToken = (string?)null, deviceExpiresAt = (DateTimeOffset?)null })),
+                "/auth/mfa/verify" => (HttpStatusCode.Unauthorized, "{}"),
                 "/bills" => (HttpStatusCode.OK, "[]"),
-                "/auth/sign-out" => (HttpStatusCode.NoContent, ""),
+                "/auth/sign-out" => SignOutAnswer(),
+                "/me" => _signedOut ? (HttpStatusCode.Unauthorized, "") : (HttpStatusCode.OK, "{}"),
                 _ => (HttpStatusCode.NotFound, ""),
             };
             if (request.RequestUri.AbsolutePath == "/bills") BillsAuthorization = auth;
             if (request.RequestUri.AbsolutePath == "/auth/sign-out") SignOutAuthorization = auth;
-            return Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") });
+            return new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+
+            (HttpStatusCode, string) SignOutAnswer()
+            {
+                _signedOut = true;
+                return (HttpStatusCode.NoContent, "");
+            }
+
+            (HttpStatusCode, string) TokenAnswer(string? deviceToken)
+            {
+                LastDeviceToken = deviceToken;
+                _signedOut = false;
+                return RequireMfa && deviceToken != DeviceSecret
+                    ? (HttpStatusCode.OK, JsonSerializer.Serialize(new { status = "mfa_required", challengeId = ChallengeId }))
+                    : (HttpStatusCode.OK, JsonSerializer.Serialize(signedIn));
+            }
         }
     }
 }

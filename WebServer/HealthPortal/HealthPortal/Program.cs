@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using HealthPortal;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -21,6 +22,18 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     o.Cookie.SameSite = SameSiteMode.Lax;
     o.Cookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
     o.SlidingExpiration = false; // absolute: the cookie dies with the JWT (ExpiresUtc set at sign-in)
+    // The cookie alone outlives a sign-out (a copied cookie still decrypts), so ask WebAPI whether
+    // the session behind it is still open. Runs once per request that carries the cookie.
+    o.Events.OnValidatePrincipal = async ctx =>
+    {
+        var token = ctx.Properties.GetTokenValue("access_token");
+        var api = ctx.HttpContext.RequestServices.GetRequiredService<IApiClient>();
+        if (token is null || !await api.IsSessionActiveAsync(token, ctx.HttpContext.RequestAborted))
+        {
+            ctx.RejectPrincipal();
+            await ctx.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        }
+    };
 });
 builder.Services.AddAuthorization();
 builder.Services.AddHttpContextAccessor();
