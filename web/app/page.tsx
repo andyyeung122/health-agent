@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { BillTable } from "@/components/BillTable";
 import { getBills } from "@/lib/bff";
+import { getCurrentUser } from "@/lib/session";
 
 // The heading ships in the prerendered shell; the bills are fetched per request and streamed in.
 export default function Dashboard() {
@@ -19,5 +20,6 @@ export default function Dashboard() {
 }
 
 async function Bills() {
+  await getCurrentUser(); // a rejected cookie goes back to sign-in before any bills are asked for
   return <BillTable bills={await getBills()} />;
 }

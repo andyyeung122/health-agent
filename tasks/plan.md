@@ -84,7 +84,7 @@ I4–I5 can be built in parallel with I1–I3; everything else is sequential.
 ### Phase 4: Next.js
 - [x] I9: Cookie relay + Server Actions + `/sign-in`, `/sign-up`
 - [x] I9b: MFA step in the BFF and Next.js
-- [ ] I10: `proxy.ts`, `getCurrentUser()`, header, bills with session
+- [x] I10: `proxy.ts`, `getCurrentUser()`, header, bills with session
 
 ### Checkpoint C: full flow in the dev loop
 - [ ] Spec criteria 1–8 pass with the four `dotnet run`/`npm run dev` terminals

@@ -1,6 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
-import { connection } from "next/server";
+import { redirect } from "next/navigation";
 import { parseSetCookie } from "./setCookie";
 import type { Bill } from "./types";
 
@@ -28,8 +28,8 @@ export async function relayCookies(res: Response): Promise<void> {
 }
 
 export async function getBills(): Promise<Bill[]> {
-  await connection();
-  const res = await fetch(bffUrl("/api/bills"));
+  const res = await bffFetch("/api/bills");
+  if (res.status === 401) redirect("/session-expired");
   if (!res.ok) throw new Error(`HealthPortal responded ${res.status}`);
   return res.json();
 }

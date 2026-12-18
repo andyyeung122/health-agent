@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   description: "Track your medical bills, their progress and your savings.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children, account }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
@@ -36,6 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <Link href="/about" className="hover:underline">
               About
             </Link>
+            {account}
           </nav>
         </header>
         <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">{children}</main>

@@ -229,7 +229,7 @@ with `role="alert"`); Server Actions relay all three cookies like `ha_session`.
 
 ---
 
-### - [ ] I10: `proxy.ts`, `getCurrentUser()`, header, bills with session
+### - [x] I10: `proxy.ts`, `getCurrentUser()`, header, bills with session
 
 **Description:** `proxy.ts`: no cookie on `/` → redirect `/sign-in`; a cookie on `/sign-in` or `/sign-up` →
 redirect `/`. The decision is a pure function, unit-tested. `lib/session.ts` `getCurrentUser()` forwards the
@@ -237,16 +237,16 @@ cookie to `/api/me` and redirects on `401`. The header shows the email + a sign-
 `getBills()` forwards the cookie. The sign-out form carries the CSRF token from `getCurrentUser()` in a hidden field, and the `signOut` action sends it as `X-CSRF-Token`.
 
 **Acceptance criteria:**
-- [ ] Vitest: the redirect decision covers every path (`/`, `/about`, `/sign-in`, `/sign-up`, with and without a cookie).
-- [ ] `npm run build`: `◐ /`, `○ /about`; lint clean.
-- [ ] Manual (dev loop): spec criteria 1–4 and 8 in the browser.
+- [x] Vitest: the redirect decision covers every path (`/`, `/about`, `/sign-in`, `/sign-up`, with and without a cookie).
+- [x] `npm run build`: `◐ /`, `○ /about`; lint clean.
+- [x] Manual (dev loop): spec criteria 1–4 and 8 in the browser.
 
 **Files:** `web/proxy.ts` (+ `web/lib/redirects.ts` + test), `web/lib/session.ts`, `web/app/layout.tsx`, `web/app/page.tsx`, `web/lib/bff.ts` · **Scope:** M
 
 ---
 
 ## Checkpoint C: full flow in the dev loop
-- [ ] Spec criteria 1–8, 10–12 pass with the four terminals
+- [x] Spec criteria 1–8, 10–12 pass with the four terminals *(1–4, 8, 10 (DB row) and 12 live in a browser; 5, 6, 7, 10 (replay) and 11 by the integration tests)*
 - [ ] Review with you
 
 ---
