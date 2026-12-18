@@ -176,7 +176,7 @@ gains `RegisterAsync`, `GetTokenAsync` and `SignOutAsync`.
 
 ---
 
-### - [ ] I8: Bearer forwarding; `/api/bills` protected; HealthPortal.IntegrationTests
+### - [x] I8: Bearer forwarding; `/api/bills` protected; HealthPortal.IntegrationTests
 
 **Description:** `BearerTokenHandler` (a `DelegatingHandler`) reads the stored `access_token` from the
 current session and adds `Authorization: Bearer`. `[Authorize]` on `/api/bills` and `/api/me`. New
@@ -184,11 +184,11 @@ current session and adds `Authorization: Bearer`. `[Authorize]` on `/api/bills` 
 forwarding test).
 
 **Acceptance criteria:**
-- [ ] `/api/bills` without a cookie → `401` (not `302`).
-- [ ] sign-in → `/api/me` `200` → sign-out → `/api/me` `401`.
-- [ ] With a session, the request to WebAPI carries the session's token (stub handler asserts the header).
-- [ ] With the lifetime shortened to 1 minute, `/api/me` returns `401` after it passes (criterion 5).
-- [ ] CSRF filter on signed-in mutations: missing or wrong `X-CSRF-Token` → `403` (session still active); correct → allowed.
+- [x] `/api/bills` without a cookie → `401` (not `302`).
+- [x] sign-in → `/api/me` `200` → sign-out → `/api/me` `401`.
+- [x] With a session, the request to WebAPI carries the session's token (stub handler asserts the header).
+- [x] With the lifetime shortened to 1 minute, `/api/me` returns `401` after it passes (criterion 5).
+- [x] CSRF filter on signed-in mutations: missing or wrong `X-CSRF-Token` → `403` (session still active); correct → allowed.
 
 **Files:** `BearerTokenHandler.cs`, `Program.cs`, `Controllers/BillsController.cs`, `HealthPortal.IntegrationTests/*` (new, + slnx) · **Scope:** M
 

@@ -1,4 +1,5 @@
 <Solution>
+  <Project Path="HealthPortal.IntegrationTests/HealthPortal.IntegrationTests.csproj" />
   <Project Path="HealthPortal.UnitTests/HealthPortal.UnitTests.csproj" />
   <Project Path="HealthPortal/HealthPortal.csproj" />
 </Solution>

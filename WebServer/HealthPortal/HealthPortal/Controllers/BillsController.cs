@@ -1,8 +1,10 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HealthPortal.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api/bills")]
 public class BillsController(IApiClient api, ILogger<BillsController> logger) : ControllerBase
 {
