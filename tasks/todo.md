@@ -203,9 +203,9 @@ forwarding test).
 (the latter calls the BFF and deletes the cookie). Pages `/sign-in` and `/sign-up`: labelled fields,
 `useActionState` errors with `role="alert"`, a link between the two, client-side `minLength=12`.
 
-**Acceptance criteria:**
-- [ ] After signing in, the browser holds `ha_session` (HttpOnly) and no JWT anywhere.
-- [ ] Vitest: both forms render labelled inputs and show a server error message.
+**Acceptance criteria:** *(checked in I9b: every new browser needs the code first)*
+- [x] After signing in, the browser holds `ha_session` (HttpOnly) and no JWT anywhere.
+- [x] Vitest: both forms render labelled inputs and show a server error message.
 - [ ] `npm run build` still shows `○ /about`.
 
 **Files:** `web/app/actions/auth.ts`, `web/app/sign-in/page.tsx`, `web/app/sign-up/page.tsx`, `web/components/AuthForm.tsx` (+ `.test.tsx`), `web/lib/bff.ts` · **Scope:** M

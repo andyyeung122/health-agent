@@ -1,15 +1,35 @@
 import "server-only";
+import { cookies } from "next/headers";
 import { connection } from "next/server";
+import { parseSetCookie } from "./setCookie";
 import type { Bill } from "./types";
 
-// Runs only on the Next.js server; the browser never talks to HealthPortal directly.
-export async function getBills(): Promise<Bill[]> {
-  // BFF_URL is runtime config (set by the container), so never read it during the build's prerender.
-  await connection();
+// BFF_URL is runtime config (set by the container), so it's read per request, never at build time.
+function bffUrl(path: string): string {
   const baseUrl = process.env.BFF_URL;
   if (!baseUrl) throw new Error("BFF_URL is not set");
+  return `${baseUrl}${path}`;
+}
 
-  const res = await fetch(`${baseUrl}/api/bills`);
+// Calls HealthPortal with the browser's cookies. Runs only on the Next.js server.
+export async function bffFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(init.headers);
+  headers.set("Cookie", (await cookies()).toString());
+  return fetch(bffUrl(path), { ...init, headers, cache: "no-store" });
+}
+
+// Copies every cookie the BFF set (or cleared) onto the response to the browser.
+export async function relayCookies(res: Response): Promise<void> {
+  const store = await cookies();
+  for (const header of res.headers.getSetCookie()) {
+    const { name, value, options } = parseSetCookie(header);
+    store.set(name, value, options);
+  }
+}
+
+export async function getBills(): Promise<Bill[]> {
+  await connection();
+  const res = await fetch(bffUrl("/api/bills"));
   if (!res.ok) throw new Error(`HealthPortal responded ${res.status}`);
   return res.json();
 }
