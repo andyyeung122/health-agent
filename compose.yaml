@@ -53,6 +53,7 @@ services:
       Smtp__Host: mail
       Smtp__Port: 1025
       Smtp__UseTls: false # Mailpit speaks plain SMTP; a real provider (cloud) uses STARTTLS
+      Alerts__To__0: alerts@health-agent.local # alert emails (logging); Mailpit catches them
     depends_on: [mail]
 
   portal:

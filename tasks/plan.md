@@ -53,10 +53,10 @@ L4 can be built alongside L1–L3. L5–L7 are independent of each other once L3
 - [x] L3: `AlertSender`: throttle, post, failures
 
 ### Phase 2: EmailAPI endpoint
-- [ ] L4: `POST /emails/alert`, `AlertEmail`, `Alerts:To`
+- [x] L4: `POST /emails/alert`, `AlertEmail`, `Alerts:To`
 
 ### Checkpoint A: library and endpoint
-- [ ] All four solutions green; curl `POST /emails/alert` (dev loop) → email in Mailpit
+- [x] All four solutions green; curl `POST /emails/alert` (dev loop) → email in Mailpit
 - [ ] Review with you
 
 ### Phase 3: Plug into the apps

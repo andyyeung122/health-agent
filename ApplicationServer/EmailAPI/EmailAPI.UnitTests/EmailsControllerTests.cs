@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Moq;
 
 namespace EmailAPI.UnitTests;
@@ -11,7 +12,9 @@ namespace EmailAPI.UnitTests;
 public class EmailsControllerTests
 {
     private readonly Mock<IEmailSender> _sender = new();
-    private EmailsController CreateController() => new(_sender.Object, NullLogger<EmailsController>.Instance);
+    private EmailsController CreateController() => new(_sender.Object, NullLogger<EmailsController>.Instance, Recipients);
+    private static readonly IOptions<AlertRecipientsOptions> Recipients =
+        Options.Create(new AlertRecipientsOptions { To = ["ops@example.com"] });
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -83,7 +86,7 @@ public class EmailsControllerTests
             .ThrowsAsync(new EmailDeliveryException("smtp failed", new IOException()));
         var logger = new Mock<ILogger<EmailsController>>();
 
-        var result = await new EmailsController(_sender.Object, logger.Object)
+        var result = await new EmailsController(_sender.Object, logger.Object, Recipients)
             .MfaCode(new MfaCodeRequest("new.user@example.com", "AB3D5FGH"), Ct);
 
         Assert.Equal(StatusCodes.Status502BadGateway, Assert.IsType<ObjectResult>(result).StatusCode);

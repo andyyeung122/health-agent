@@ -12,6 +12,7 @@ namespace EmailAPI.IntegrationTests;
 public sealed class MailpitFixture : WebApplicationFactory<Program>, IAsyncLifetime
 {
     private const int SmtpPort = 1025, HttpPort = 8025;
+    public const string AlertsTo = "alerts@health-agent.local";
 
     private readonly IContainer _mailpit = new ContainerBuilder("axllent/mailpit:v1.34.1")
         .WithPortBinding(SmtpPort, true)
@@ -30,7 +31,8 @@ public sealed class MailpitFixture : WebApplicationFactory<Program>, IAsyncLifet
     protected override void ConfigureWebHost(IWebHostBuilder builder) => builder
         .UseSetting("Smtp:Host", _mailpit.Hostname)
         .UseSetting("Smtp:Port", _mailpit.GetMappedPublicPort(SmtpPort).ToString())
-        .UseSetting("Smtp:UseTls", "false");
+        .UseSetting("Smtp:UseTls", "false")
+        .UseSetting("Alerts:To:0", AlertsTo);
 
     // Messages Mailpit received for one recipient (tests use a unique address each).
     public async Task<List<MailpitMessage>> MessagesTo(string address, CancellationToken ct)

@@ -1,4 +1,5 @@
 using EmailAPI;
+using EmailAPI.Controllers;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -9,6 +10,10 @@ builder.Services.AddOptions<SmtpOptions>().BindConfiguration("Smtp")
     .Validate(o => o.Host.Length > 0 && o.From.Length > 0, "Smtp:Host and Smtp:From must be set.")
     .ValidateOnStart();
 builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
+builder.Services.AddOptions<AlertRecipientsOptions>().BindConfiguration("Alerts")
+    .Validate(o => o.To.Length > 0 && o.To.All(EmailsController.IsPlainAddress),
+        "Alerts:To must list at least one plain email address.")
+    .ValidateOnStart();
 
 var app = builder.Build();
 

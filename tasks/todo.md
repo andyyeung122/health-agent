@@ -69,7 +69,7 @@ failure → one `Warning` from the library's own category; never throws.
 
 ## Phase 2: EmailAPI endpoint
 
-### - [ ] L4: `POST /emails/alert`, `AlertEmail`, `Alerts:To`
+### - [x] L4: `POST /emails/alert`, `AlertEmail`, `Alerts:To`
 
 **Description:** `AlertRecipientsOptions` (`Alerts:To`, each a plain address, at least one, `ValidateOnStart`).
 `EmailsController.Alert(AlertRequest)` validates the spec's field rules and sends one `AlertEmail` per
@@ -77,19 +77,19 @@ recipient. The request type has no recipient field. `Templates/AlertEmail.cs` bu
 Development config: `Alerts:To: ["alerts@health-agent.local"]`; the test factories set it too.
 
 **Acceptance criteria:**
-- [ ] Unit (Moq `IEmailSender`): valid → `204`, one send per configured address, subject `[Health Agent alert] WebAPI Error in Production: <type>`
+- [x] Unit (Moq `IEmailSender`): valid → `204`, one send per configured address, subject `[Health Agent alert] WebAPI Error in Production: <type>`
       (category when no exception); a `to` field in the JSON is ignored; CR/LF, over-long, bad charset or bad level → `400` and no send; sender throws → `502`.
-- [ ] No `Alerts:To` → the app refuses to start (clear error).
-- [ ] Integration (Mailpit): `POST /emails/alert` → one message to the configured address with the alert subject.
+- [x] No `Alerts:To` → the app refuses to start (clear error).
+- [x] Integration (Mailpit): `POST /emails/alert` → one message to the configured address with the alert subject.
 
 **Verification:** `dotnet test --solution ApplicationServer/EmailAPI/EmailAPI.slnx`
 
-**Files:** `Controllers/EmailsController.cs`, `Templates/AlertEmail.cs`, `AlertRecipientsOptions.cs`, `Program.cs`, `appsettings.Development.json`, tests · **Scope:** M
+**Files:** `Controllers/EmailsController.cs`, `Templates/AlertEmail.cs`, `AlertRecipientsOptions.cs`, `Program.cs`, `appsettings.Development.json`, tests; also `compose.yaml` (`Alerts__To__0` on `email`: without it EmailAPI no longer starts) · **Scope:** M
 
 ---
 
 ## Checkpoint A: library and endpoint
-- [ ] All four solutions green; curl `POST localhost:5300/emails/alert` → email in Mailpit
+- [x] All four solutions green; curl `POST localhost:5300/emails/alert` → email in Mailpit
 - [ ] Review with you
 
 ---
@@ -154,7 +154,7 @@ the alert client's handler for a stub. The Dockerfile copies the library's props
 ### - [ ] L8: Compose env + CI
 
 **Description:** `compose.yaml`: `Alerts__EmailApiBaseUrl: http://email:8080` on `api`, `portal`, `email`;
-`Alerts__To__0: alerts@health-agent.local` on `email`. CI: the `dotnet` job tests `Tools/LoggingService/LoggingService.slnx`.
+(`Alerts__To__0` on `email` landed with L4.) CI: the `dotnet` job tests `Tools/LoggingService/LoggingService.slnx`.
 The `stack` job, after the existing smoke test: stop `db`, call `/bills` with the smoke test's token from the curl container, start `db`, then
 poll Mailpit's API until an alert from WebAPI to `alerts@health-agent.local` shows (time-limited).
 
