@@ -140,6 +140,17 @@ public class AlertLoggerTests
         builder.AddAlerts();
 
         Assert.Equal(on, builder.Services.Any(d => d.ImplementationType == typeof(AlertLoggerProvider)));
+        Assert.Equal(on, builder.Services.Any(d => d.ImplementationType == typeof(AlertSender)));
+    }
+
+    [Fact]
+    public void An_email_api_url_without_http_fails_at_startup()
+    {
+        var builder = Host.CreateEmptyApplicationBuilder(new());
+        builder.Configuration.AddInMemoryCollection([new("Alerts:EmailApiBaseUrl", "email.test")]);
+
+        var error = Assert.Throws<InvalidOperationException>(() => builder.AddAlerts());
+        Assert.Contains("Alerts:EmailApiBaseUrl", error.Message);
     }
 
     private static Exception Thrown(Action action)

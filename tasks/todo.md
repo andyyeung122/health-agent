@@ -48,7 +48,7 @@ registers the provider and channel only when `Alerts:EmailApiBaseUrl` is set (el
 
 ---
 
-### - [ ] L3: `AlertSender`: throttle, post, failures
+### - [x] L3: `AlertSender`: throttle, post, failures
 
 **Description:** `AlertThrottle` (plain class, `TimeProvider`): key = app + category + template + top exception
 type; one per key per `Alerts:CooldownMinutes` (15), at most `Alerts:MaxPerHour` (10) per process; tracks
@@ -57,9 +57,9 @@ reads the channel, asks the throttle, and posts `POST emails/alert` through the 
 failure → one `Warning` from the library's own category; never throws.
 
 **Acceptance criteria:**
-- [ ] Unit (`AlertThrottle`, fake clock): same key within 15 min → second suppressed; after 15 min → sent with `suppressed: 1`; different keys → both sent; the 11th in an hour → suppressed and reported on the next send after the hour.
-- [ ] Unit (`AlertSender`, stub handler): one alert → one post with the spec's JSON field names; EmailAPI `500` or a timeout → `Warning`, no exception, and no new alert.
-- [ ] Unit: `Alerts:EmailApiBaseUrl` unset → no hosted service, no posts.
+- [x] Unit (`AlertThrottle`, fake clock): same key within 15 min → second suppressed; after 15 min → sent with `suppressed: 1`; different keys → both sent; the 11th in an hour → suppressed and reported on the next send after the hour.
+- [x] Unit (`AlertSender`, stub handler): one alert → one post with the spec's JSON field names; EmailAPI `500` or a timeout → `Warning`, no exception, and no new alert.
+- [x] Unit: `Alerts:EmailApiBaseUrl` unset → no hosted service, no posts.
 
 **Verification:** `dotnet test --solution Tools/LoggingService/LoggingService.slnx`
 

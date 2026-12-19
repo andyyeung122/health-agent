@@ -21,9 +21,22 @@ public static class AlertsExtensions
             return builder;
         }
 
+        // Fail at startup, not on the first alert, if the URL is unusable.
+        if (!Uri.TryCreate(options.EmailApiBaseUrl, UriKind.Absolute, out var baseUrl)
+            || baseUrl.Scheme is not ("http" or "https"))
+            throw new InvalidOperationException("Alerts:EmailApiBaseUrl must be an absolute http(s) URL.");
+
         builder.Services.TryAddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<AlertQueue>();
         builder.Services.AddSingleton<ILoggerProvider, AlertLoggerProvider>();
+        builder.Services.AddSingleton(sp => new AlertThrottle(
+            sp.GetRequiredService<TimeProvider>(), TimeSpan.FromMinutes(options.CooldownMinutes), options.MaxPerHour));
+        builder.Services.AddHttpClient(HttpClientName, c =>
+        {
+            c.BaseAddress = baseUrl;
+            c.Timeout = TimeSpan.FromSeconds(5);
+        });
+        builder.Services.AddHostedService<AlertSender>();
         return builder;
     }
 
