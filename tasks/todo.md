@@ -25,7 +25,7 @@ then remove the probe.
 
 ---
 
-### - [ ] L2: `AlertLogger` + `Alert` payload + bounded queue
+### - [x] L2: `AlertLogger` + `Alert` payload + bounded queue
 
 **Description:** New `Tools/LoggingService/` (`LoggingService.slnx`, `Directory.Build.props` → net10.0,
 `LoggingService/` with `FrameworkReference Microsoft.AspNetCore.App`, `LoggingService.UnitTests/` xUnit v3).
@@ -36,11 +36,11 @@ inner/aggregate exception, cut to 16 KB; the template is cut to 1,000 chars. `Al
 registers the provider and channel only when `Alerts:EmailApiBaseUrl` is set (else one `Information` log).
 
 **Acceptance criteria:**
-- [ ] Unit: `Information`/`Warning` → nothing queued; `Error`/`Critical` → one alert each; own-category logs → none.
-- [ ] Unit: a log with `{Email}` = `pat@example.com` and that address in the exception's (and inner exception's) message and `Data`
+- [x] Unit: `Information`/`Warning` → nothing queued; `Error`/`Critical` → one alert each; own-category logs → none.
+- [x] Unit: a log with `{Email}` = `pat@example.com` and that address in the exception's (and inner exception's) message and `Data`
       → the alert serialized to JSON has the template and the types, and no `pat@example.com` anywhere.
-- [ ] Unit: chains list every type with its stack trace; oversized stack and template are cut to their limits.
-- [ ] Unit: 200 `LogError` calls with no reader return at once; 100 queued, 100 counted as dropped.
+- [x] Unit: chains list every type with its stack trace; oversized stack and template are cut to their limits.
+- [x] Unit: 200 `LogError` calls with no reader return at once; 100 queued, 100 counted as dropped.
 
 **Verification:** `dotnet test --solution Tools/LoggingService/LoggingService.slnx`
 

@@ -1,0 +1,10 @@
+<Project>
+  <!-- Inherit repo-wide settings (nullable, warnings as errors) from the root props. -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <!-- .NET version for the library and its tests. Every app that references it must target
+       this version or later; multi-target here when the first app moves on. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+</Project>

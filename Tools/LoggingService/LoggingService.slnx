@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="LoggingService.UnitTests/LoggingService.UnitTests.csproj" />
+  <Project Path="LoggingService/LoggingService.csproj" />
+</Solution>
