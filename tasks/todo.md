@@ -266,15 +266,15 @@ CI:
 - the `stack` smoke test is rewritten per the spec (sign-in page, redirect, register → token → bills, Mailpit message).
 
 **Acceptance criteria:**
-- [ ] `docker compose up --build --wait` from an empty volume; spec criteria 1–12 in the browser against containers.
+- [ ] `docker compose up --build --wait` from an empty volume; spec criteria 1–12 in the browser against containers. *(you, later: on this machine Norton's TLS scanning breaks `dotnet restore` inside `docker build`)*
 - [x] `docker compose ps` publishes only 3000, 5433, 8025. *(from `docker compose config`; the images still need building)*
-- [ ] `actionlint` clean; the stack smoke test passes locally from a clean clone.
+- [ ] `actionlint` clean; the stack smoke test passes locally from a clean clone. *(actionlint 1.7.9 + shellcheck clean; smoke test: you, later)*
 
 **Files:** `ApplicationServer/EmailAPI/Dockerfile`, `compose.yaml`, `.github/workflows/ci.yml` · **Scope:** M
 
 ---
 
-### - [ ] I12: Docs; mark identity implemented
+### - [x] I12: Docs; mark identity implemented
 
 **Description:** Fold the new commands (signing-key user-secret, EmailAPI, Mailpit, four terminals)
 into `SPEC-foundation.md`'s Commands and the delivery ports. Mark `SPEC-identity.md` implemented.

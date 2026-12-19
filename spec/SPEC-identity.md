@@ -1,6 +1,6 @@
 # Spec: identity — V1
 
-Status: APPROVED 2026-11-30 (re-approved with session records, CSRF token, explicit password hashing and email MFA)
+Status: IMPLEMENTED 2026-12-19 (criteria verified in the dev loop and by tests; not yet verified: the Compose stack from an empty volume, the stack smoke test, CI on a tag)
 Module id: `identity` (see [capability-map.md](capability-map.md)) · Depends on: `foundation` (implemented)
 
 ## Objective

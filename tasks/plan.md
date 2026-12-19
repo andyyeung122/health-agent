@@ -92,7 +92,7 @@ I4–I5 can be built in parallel with I1–I3; everything else is sequential.
 
 ### Phase 5: Containers and CI
 - [ ] I11: Compose `mail` + `email` services, env, portal key volume; CI changes
-- [ ] I12: Docs; mark identity implemented
+- [x] I12: Docs; mark identity implemented
 
 ### Checkpoint D: identity complete
 - [ ] Spec criteria 1–10 pass in Compose; CI green on a tag (pushes confirmed with you)
