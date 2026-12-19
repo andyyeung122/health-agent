@@ -48,7 +48,7 @@ L4 can be built alongside L1–L3. L5–L7 are independent of each other once L3
 ## Task List
 
 ### Phase 1: The library
-- [ ] L1: CA2254 as a build error
+- [x] L1: CA2254 as a build error
 - [ ] L2: `AlertLogger` + `Alert` payload + bounded queue
 - [ ] L3: `AlertSender`: throttle, post, failures
 

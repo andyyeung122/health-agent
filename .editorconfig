@@ -1,0 +1,6 @@
+root = true
+
+[*.cs]
+# Log templates must be constant: an interpolated template would put values (e.g. emails) into
+# the template, which logging alerts send (spec/SPEC-logging.md).
+dotnet_diagnostic.CA2254.severity = error

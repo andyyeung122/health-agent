@@ -10,14 +10,14 @@ committed. Nothing is pushed without asking.
 
 ## Phase 1: The library
 
-### - [ ] L1: CA2254 as a build error
+### - [x] L1: CA2254 as a build error
 
 **Description:** Root `.editorconfig` with `[*.cs]` `dotnet_diagnostic.CA2254.severity = error`. Prove it bites,
 then remove the probe.
 
 **Acceptance criteria:**
-- [ ] A temporary `logger.LogWarning($"x {y}")` in WebAPI fails `dotnet build` with CA2254; removed again.
-- [ ] All three solutions build and test green.
+- [x] A temporary `logger.LogWarning($"x {y}")` in WebAPI fails `dotnet build` with CA2254; removed again.
+- [x] All three solutions build and test green.
 
 **Verification:** `dotnet build` each `.slnx`; `dotnet test --solution` each
 
