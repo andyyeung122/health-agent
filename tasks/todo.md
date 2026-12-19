@@ -1,6 +1,6 @@
-# Tasks: identity
+# Tasks: logging
 
-Source: [spec/SPEC-identity.md](../spec/SPEC-identity.md) · Plan: [tasks/plan.md](plan.md)
+Source: [spec/SPEC-logging.md](../spec/SPEC-logging.md) · Plan: [tasks/plan.md](plan.md)
 
 Done means: acceptance criteria met, the task's tests written first and passing, all existing
 tests still pass (every `dotnet test --solution`, `npm test --prefix web`), and the work is
@@ -8,281 +8,174 @@ committed. Nothing is pushed without asking.
 
 ---
 
-## Phase 1: Accounts and tokens in WebAPI
+## Phase 1: The library
 
-### - [x] I1: Identity schema + `AddIdentity` migration
+### - [ ] L1: CA2254 as a build error
 
-**Description:** Add `Microsoft.AspNetCore.Identity.EntityFrameworkCore` (10.x). `AppUser : IdentityUser<Guid>`;
-`AppDbContext` becomes `IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>`. Register `AddIdentityCore<AppUser>`
-with: password min length 12, no digit/upper/lower/symbol requirements; unique email; lockout 5 attempts / 5 minutes.
-Generate the `AddIdentity` migration.
+**Description:** Root `.editorconfig` with `[*.cs]` `dotnet_diagnostic.CA2254.severity = error`. Prove it bites,
+then remove the probe.
 
 **Acceptance criteria:**
-- [x] The migration creates snake_case Identity tables (`asp_net_users`, …) and doesn't touch `bills`.
-- [x] Integration test: a user created through `UserManager` is stored with a salted hash, never the plain password; two users with the same password get different hashes.
+- [ ] A temporary `logger.LogWarning($"x {y}")` in WebAPI fails `dotnet build` with CA2254; removed again.
+- [ ] All three solutions build and test green.
 
-**Verification:** `dotnet test --solution ApplicationServer/WebAPI/WebAPI.slnx`; read the migration; `dotnet ef database update` on the local db.
+**Verification:** `dotnet build` each `.slnx`; `dotnet test --solution` each
 
-**Files:** `WebAPI.csproj`, `Models/AppUser.cs`, `Data/AppDbContext.cs`, `Program.cs`, `Data/Migrations/*`, `IntegrationTests/UserStoreTests.cs` · **Scope:** S
+**Files:** `.editorconfig` · **Scope:** XS
 
 ---
 
-### - [x] I2: Register + token endpoints, `TokenService`
+### - [ ] L2: `AlertLogger` + `Alert` payload + bounded queue
 
-**Description:** `AuthController`: `POST /auth/register` (`201` / `400` ValidationProblem / `409`), and
-`POST /auth/token` (`200 { accessToken, expiresAt }`; one generic `401` for an unknown email, a wrong
-password or a lockout; failed attempts counted). `TokenService` (`ITokenService`) issues HMAC-SHA256 JWTs
-(`sub`, `email`, issuer and audience `health-agent-api`, lifetime from `Jwt:LifetimeMinutes`, default 60).
-The signing key comes from `Jwt:SigningKey`. A successful token request also inserts a `user_sessions` row (new `UserSession` entity + `AddUserSessions` migration) and puts its id in the `sid` claim. New `WebAPI.UnitTests` project (xUnit v3, Moq).
+**Description:** New `Tools/LoggingService/` (`LoggingService.slnx`, `Directory.Build.props` → net10.0,
+`LoggingService/` with `FrameworkReference Microsoft.AspNetCore.App`, `LoggingService.UnitTests/` xUnit v3).
+`AlertLoggerProvider`/`AlertLogger`: `Error`+ only, skips `LoggingService*` categories, never calls the
+formatter, and writes an `Alert` (only the spec's "Sent" fields) to a bounded `Channel<Alert>` (100,
+`DropWrite`), counting drops. `Alert.Create` builds the exception summary: type + stack trace for each
+inner/aggregate exception, cut to 16 KB; the template is cut to 1,000 chars. `AlertsExtensions.AddAlerts()`
+registers the provider and channel only when `Alerts:EmailApiBaseUrl` is set (else one `Information` log).
 
 **Acceptance criteria:**
-- [x] Unit: the token has the right claims (incl. `sid`), issuer, audience and expiry.
-- [x] Integration: a token creates one `user_sessions` row (`signed_in_at`, `expires_at` = token expiry, `signed_out_at` null); a failed sign-in creates none.
-- [x] Integration: 12-character password → `201`; 11 → `400`; duplicate email (other case) → `409`; wrong password → `401`; after 5 failures the right password → `401`.
-- [x] The app refuses to start without `Jwt:SigningKey` (clear error).
+- [ ] Unit: `Information`/`Warning` → nothing queued; `Error`/`Critical` → one alert each; own-category logs → none.
+- [ ] Unit: a log with `{Email}` = `pat@example.com` and that address in the exception's (and inner exception's) message and `Data`
+      → the alert serialized to JSON has the template and the types, and no `pat@example.com` anywhere.
+- [ ] Unit: chains list every type with its stack trace; oversized stack and template are cut to their limits.
+- [ ] Unit: 200 `LogError` calls with no reader return at once; 100 queued, 100 counted as dropped.
 
-**Verification:** `dotnet test --solution ApplicationServer/WebAPI/WebAPI.slnx`
+**Verification:** `dotnet test --solution Tools/LoggingService/LoggingService.slnx`
 
-**Files:** `Controllers/AuthController.cs`, `Auth/TokenService.cs`, `Models/UserSession.cs`, `Data/AppDbContext.cs` + migration, `Program.cs`, `WebAPI.UnitTests/*` (new, + slnx), `IntegrationTests/AuthTests.cs` · **Scope:** M
+**Files:** `Tools/LoggingService/*` (slnx, props, csproj, `AlertLoggerProvider.cs`, `AlertLogger.cs`, `Alert.cs`, `AlertsExtensions.cs`, `AlertsOptions.cs`, UnitTests) · **Scope:** M
 
 ---
 
-### - [x] I3: JWT validation; `/me`; `/bills` requires a token
+### - [ ] L3: `AlertSender`: throttle, post, failures
 
-**Description:** Add `Microsoft.AspNetCore.Authentication.JwtBearer` (10.x), validating issuer, audience,
-lifetime and signature, with `ClockSkew` 30 s, plus an `OnTokenValidated` check that the `sid` session exists, belongs to `sub` and isn't signed out. `POST /auth/sign-out` (Bearer) sets `signed_out_at` (idempotent). `GET /me` → `{ id, email }`. `[Authorize]` on
-`BillsController`; `/health`, register and token stay anonymous. Update `BillsEndpointTests` to authenticate.
+**Description:** `AlertThrottle` (plain class, `TimeProvider`): key = app + category + template + top exception
+type; one per key per `Alerts:CooldownMinutes` (15), at most `Alerts:MaxPerHour` (10) per process; tracks
+suppressed counts per key, and cap/queue drops for the next alert of any key. `AlertSender` (`BackgroundService`)
+reads the channel, asks the throttle, and posts `POST emails/alert` through the named client (5 s timeout). Any
+failure → one `Warning` from the library's own category; never throws.
 
 **Acceptance criteria:**
-- [x] `/bills` and `/me`: no token, expired, wrong key, or wrong audience → `401`; a valid token → `200`.
-- [x] After `/auth/sign-out` the same token → `401`; `signed_out_at` is set; a second sign-out → `401` with `signed_out_at` unchanged (the session check refuses the dead token first); a `sid` belonging to another user → `401`.
-- [x] Existing bills tests pass with a token.
+- [ ] Unit (`AlertThrottle`, fake clock): same key within 15 min → second suppressed; after 15 min → sent with `suppressed: 1`; different keys → both sent; the 11th in an hour → suppressed and reported on the next send after the hour.
+- [ ] Unit (`AlertSender`, stub handler): one alert → one post with the spec's JSON field names; EmailAPI `500` or a timeout → `Warning`, no exception, and no new alert.
+- [ ] Unit: `Alerts:EmailApiBaseUrl` unset → no hosted service, no posts.
 
-**Verification:** `dotnet test ...WebAPI.slnx`; curl register → token → `/bills` against `dotnet run`
+**Verification:** `dotnet test --solution Tools/LoggingService/LoggingService.slnx`
 
-**Files:** `WebAPI.csproj`, `Program.cs`, `Controllers/MeController.cs`, `Controllers/BillsController.cs`, `IntegrationTests/MeTests.cs` (+ `BillsEndpointTests.cs`) · **Scope:** S
+**Files:** `AlertThrottle.cs`, `AlertSender.cs`, `AlertsExtensions.cs`, UnitTests · **Scope:** S
 
 ---
 
-### - [x] I3b: OpenAPI document for WebAPI (Development only)
+## Phase 2: EmailAPI endpoint
 
-**Description:** Add `Microsoft.AspNetCore.OpenApi` (10.x, the built-in generator, not Swashbuckle). `AddOpenApi()` with a
-document transformer that declares the `Bearer` (JWT) security scheme; `MapOpenApi()` only when
-`app.Environment.IsDevelopment()`. No UI package: the JSON at `/openapi/v1.json` is enough to import into a client tool.
+### - [ ] L4: `POST /emails/alert`, `AlertEmail`, `Alerts:To`
+
+**Description:** `AlertRecipientsOptions` (`Alerts:To`, each a plain address, at least one, `ValidateOnStart`).
+`EmailsController.Alert(AlertRequest)` validates the spec's field rules and sends one `AlertEmail` per
+recipient. The request type has no recipient field. `Templates/AlertEmail.cs` builds the spec's subject and body.
+Development config: `Alerts:To: ["alerts@health-agent.local"]`; the test factories set it too.
 
 **Acceptance criteria:**
-- [x] Development: `GET /openapi/v1.json` → `200`, lists `/bills`, `/me`, `/auth/*`, and declares the `Bearer` scheme.
-- [x] Production: `GET /openapi/v1.json` → `404`.
+- [ ] Unit (Moq `IEmailSender`): valid → `204`, one send per configured address, subject `[Health Agent alert] WebAPI Error in Production: <type>`
+      (category when no exception); a `to` field in the JSON is ignored; CR/LF, over-long, bad charset or bad level → `400` and no send; sender throws → `502`.
+- [ ] No `Alerts:To` → the app refuses to start (clear error).
+- [ ] Integration (Mailpit): `POST /emails/alert` → one message to the configured address with the alert subject.
 
-**Verification:** `dotnet test --solution ApplicationServer/WebAPI/WebAPI.slnx`; open `/openapi/v1.json` under `dotnet run`
+**Verification:** `dotnet test --solution ApplicationServer/EmailAPI/EmailAPI.slnx`
 
-**Files:** `WebAPI.csproj`, `Program.cs`, `IntegrationTests/OpenApiTests.cs` · **Scope:** XS
-
----
-
-## Checkpoint A: API auth works with curl
-- [x] Register → token → `/me` + `/bills` via curl; all WebAPI tests green
-- [x] Review with you
+**Files:** `Controllers/EmailsController.cs`, `Templates/AlertEmail.cs`, `AlertRecipientsOptions.cs`, `Program.cs`, `appsettings.Development.json`, tests · **Scope:** M
 
 ---
 
-## Phase 2: EmailAPI
+## Checkpoint A: library and endpoint
+- [ ] All four solutions green; curl `POST localhost:5300/emails/alert` → email in Mailpit
+- [ ] Review with you
 
-### - [x] I4: EmailAPI app: endpoint, template, unit tests
+---
 
-**Description:** New `ApplicationServer/EmailAPI/` (same layout as WebAPI): `EmailAPI.slnx`,
-`Directory.Build.props`, the web project (controllers, `/health`, port 5300), and `EmailAPI.UnitTests`.
-`POST /emails/welcome { to }` validates the address, builds `WelcomeEmail`, and calls `IEmailSender`.
-An `SmtpException`-type failure becomes `502` ProblemDetails with no server details.
+## Phase 3: Plug into the apps
+
+### - [ ] L5: WebAPI: `AddAlerts`, exception handler, Dockerfile
+
+**Description:** `ProjectReference` to the library; `builder.AddAlerts()`, `AddProblemDetails()`,
+`app.UseExceptionHandler()` (before auth). `appsettings.Development.json`: `Alerts:EmailApiBaseUrl` =
+`http://localhost:5300`. Test factories blank it. One new integration test maps a throwing endpoint and swaps
+the alert client's handler for a stub. The Dockerfile copies the library's props and csproj before restore, and its source before publish.
 
 **Acceptance criteria:**
-- [x] Unit (Moq `IEmailSender`): valid → `204` and one send with the right recipient and subject; invalid address → `400` and no send; sender throws → `502`, body without exception text.
-- [x] `dotnet run` → `curl localhost:5300/health` → `Healthy`.
+- [ ] Integration: the throwing endpoint → `500` ProblemDetails without the exception message; the stub gets an alert from `WebAPI` with the handler's category.
+- [ ] All existing WebAPI tests pass, and none post to `localhost:5300`.
+- [ ] `docker build -f ApplicationServer/WebAPI/Dockerfile .` succeeds (or noted as blocked by Norton, for you or CI).
 
-**Files:** `ApplicationServer/EmailAPI/*` (slnx, props, project, `Controllers/EmailsController.cs`, `IEmailSender.cs`, `Templates/WelcomeEmail.cs`, UnitTests) · **Scope:** M
+**Verification:** `dotnet test --solution ApplicationServer/WebAPI/WebAPI.slnx`; dev loop: stop Postgres, call `/bills` → alert in Mailpit
+
+**Files:** `WebAPI.csproj`, `Program.cs`, `appsettings.Development.json`, `Dockerfile`, `IntegrationTests/AlertTests.cs` (+ factory tweak) · **Scope:** S
 
 ---
 
-### - [x] I5: MailKit sender + Mailpit integration tests
+### - [ ] L6: HealthPortal: `AddAlerts`, exception handler, Dockerfile
 
-**Description:** `SmtpEmailSender` with MailKit (latest stable; versions pinned) and `Smtp:Host/Port/UseTls/Username/Password`.
-`EmailAPI.IntegrationTests`: a Mailpit container (pinned `axllent/mailpit` tag) via Testcontainers, plus
-WebApplicationFactory pointing `Smtp:*` at it.
+**Description:** Same as L5 for HealthPortal (its `HealthPortal.IntegrationTests` factory, its Dockerfile).
 
 **Acceptance criteria:**
-- [x] `POST /emails/welcome` → Mailpit's API lists exactly one message to that address with the welcome subject.
-- [x] Mailpit stopped → `502`.
+- [ ] Integration: a throwing endpoint → `500` ProblemDetails without the exception message; one alert from `HealthPortal` reaches the stub.
+- [ ] All existing HealthPortal tests pass; `docker build` as in L5.
 
-**Files:** `EmailAPI.csproj`, `SmtpEmailSender.cs`, `Program.cs`, `EmailAPI.IntegrationTests/*` (new, + slnx) · **Scope:** S
+**Verification:** `dotnet test --solution WebServer/HealthPortal/HealthPortal.slnx`; dev loop: stop WebAPI, load `/` → alert in Mailpit
+
+**Files:** `HealthPortal.csproj`, `Program.cs`, `appsettings.Development.json`, `Dockerfile`, `IntegrationTests/AlertTests.cs` · **Scope:** S
 
 ---
 
-### - [x] I6: WebAPI sends the welcome email (best-effort)
+### - [ ] L7: EmailAPI: `AddAlerts`, exception handler, Dockerfile
 
-**Description:** `IEmailClient` (typed `HttpClient`, base URL `EmailApi:BaseUrl`, short timeout) in WebAPI.
-After a successful register, call `SendWelcomeAsync`; on `HttpRequestException` or a timeout, log a warning
-without the address and still return `201`. Integration tests replace `IEmailClient` with a Moq double.
+**Description:** Same for EmailAPI. Its base URL points at itself (`http://localhost:5300` in Development).
 
 **Acceptance criteria:**
-- [x] Unit: register → exactly one `SendWelcomeAsync(email)`; the client throws → still `201`, warning logged.
-- [x] Manual: both apps running + Mailpit (`docker compose up -d mail`, after I11's service exists; until then `docker run` Mailpit) → curl register → email in the inbox.
+- [ ] Integration (Mailpit): a throwing endpoint → `500`, and an alert from `EmailAPI` lands in Mailpit, sent through its own endpoint.
+- [ ] Mailpit stopped: a failed welcome email gives at most one alert attempt per cooldown (logs show one `Warning`, no loop).
+- [ ] All existing EmailAPI tests pass; `docker build` as in L5.
 
-**Files:** `EmailClient.cs`, `Controllers/AuthController.cs`, `Program.cs`, `appsettings.Development.json`, `WebAPI.UnitTests/RegisterTests.cs` · **Scope:** S
+**Verification:** `dotnet test --solution ApplicationServer/EmailAPI/EmailAPI.slnx`
+
+**Files:** `EmailAPI.csproj`, `Program.cs`, `appsettings.Development.json`, `Dockerfile`, tests · **Scope:** S
 
 ---
 
-### - [x] I6b: Email MFA in WebAPI (+ EmailAPI code template)
+## Checkpoint B: alerts in the dev loop
+- [ ] Spec criteria 1–4 in the dev loop (stop the db / WebAPI / EmailAPI terminal instead of a container)
+- [ ] Review with you
 
-**Description:** EmailAPI: `POST /emails/mfa-code { to, code }` with its template (unit tested; the code is never logged).
-WebAPI: `MfaChallenge` and `TrustedDevice` entities + `AddMfa` migration; `/auth/token` now returns
-`mfa_required` + `challengeId` for an untrusted device (and emails an 8-character code via `IEmailClient`);
-`POST /auth/mfa/verify` and `POST /auth/mfa/resend`; `deviceToken` on `/auth/token` skips MFA when a valid
-`trusted_devices` row matches. Codes are salted-hashed; device secrets are stored as SHA-256 hashes; the
-clock comes from `TimeProvider` so tests can move time. Existing tests that need a signed-in user switch
-to a test helper that completes MFA.
+---
+
+## Phase 4: Containers, CI, docs
+
+### - [ ] L8: Compose env + CI
+
+**Description:** `compose.yaml`: `Alerts__EmailApiBaseUrl: http://email:8080` on `api`, `portal`, `email`;
+`Alerts__To__0: alerts@health-agent.local` on `email`. CI: the `dotnet` job tests `Tools/LoggingService/LoggingService.slnx`.
+The `stack` job, after the existing smoke test: stop `db`, call `/bills` with the smoke test's token from the curl container, start `db`, then
+poll Mailpit's API until an alert from WebAPI to `alerts@health-agent.local` shows (time-limited).
 
 **Acceptance criteria:**
-- [x] All MFA cases in the spec's Testing Strategy pass (challenge, right/wrong/expired code, 5 attempts, resend limits, trusted device, no plain text).
-- [x] Email can't be sent → `/auth/token` returns `503`, and no session is created.
-- [x] Manual: curl token → code in Mailpit → verify → `/me`.
+- [ ] `docker compose config` shows the new env; nothing new is published.
+- [ ] `actionlint` clean.
+- [ ] The stack job's alert check passes (locally if Norton allows, otherwise in CI on a tag you confirm).
 
-**Files:** `Models/MfaChallenge.cs`, `Models/TrustedDevice.cs`, `Data/AppDbContext.cs` + migration, `Auth/MfaService.cs`, `Controllers/AuthController.cs`, `EmailClient.cs`, EmailAPI `EmailsController.cs` + `Templates/MfaCodeEmail.cs`, tests · **Scope:** L (split into WebAPI and EmailAPI commits)
-
----
-
-## Checkpoint B: sign-up sends a welcome email
-- [x] curl register → welcome email in Mailpit; EmailAPI stopped → register still `201`; curl sign-in → MFA code in Mailpit → verify → `/me`
-- [x] Review with you
+**Files:** `compose.yaml`, `.github/workflows/ci.yml`, `scripts/stack-smoke.sh` (or a new `scripts/stack-alert.sh`) · **Scope:** S
 
 ---
 
-## Phase 3: BFF session
+### - [ ] L9: Docs; mark logging implemented
 
-### - [x] I7: Cookie auth, `/api/auth/*`, `/api/me`
+**Description:** `SPEC-foundation.md` Commands gain the library's build/test lines; `SPEC-delivery.md`'s layout and
+CI job lists include `Tools/LoggingService/`. Mark `SPEC-logging.md` implemented, naming anything still unverified.
 
-**Description:** Cookie authentication (`ha_session`, HttpOnly, SameSite=Lax, Secure outside Development,
-1-hour absolute expiry, `401` instead of redirects). `AuthController`: sign-up (register, then sign in),
-sign-in (stores the JWT in the auth properties, per the spec's code snippet), sign-out (calls WebAPI
-`/auth/sign-out` with the stored JWT, then clears the cookie even if that call fails), me. `ApiClient`
-gains `RegisterAsync`, `GetTokenAsync` and `SignOutAsync`.
-
-**Acceptance criteria:**
-- [x] Unit (Moq `IApiClient`): sign-in success signs in with the token stored; a WebAPI `401` → generic `401`; sign-up `409` passes through.
-- [x] Cookie lifetime equals the token's `expiresAt`.
-- [x] Unit: sign-out calls `SignOutAsync` with the stored token and clears the cookie; if WebAPI throws, the cookie is still cleared.
-- [x] Sign-in stores a random CSRF token in the session; `/api/me` returns it.
-
-**Files:** `Program.cs`, `Controllers/AuthController.cs`, `ApiClient.cs`, `UnitTests/AuthControllerTests.cs`, `UnitTests/ApiClientTests.cs` · **Scope:** M
+**Files:** `spec/SPEC-foundation.md`, `spec/SPEC-delivery.md`, `spec/SPEC-logging.md` · **Scope:** XS
 
 ---
 
-### - [x] I8: Bearer forwarding; `/api/bills` protected; HealthPortal.IntegrationTests
-
-**Description:** `BearerTokenHandler` (a `DelegatingHandler`) reads the stored `access_token` from the
-current session and adds `Authorization: Bearer`. `[Authorize]` on `/api/bills` and `/api/me`. New
-`HealthPortal.IntegrationTests` (WebApplicationFactory, `IApiClient` mocked, or a stub handler for the
-forwarding test).
-
-**Acceptance criteria:**
-- [x] `/api/bills` without a cookie → `401` (not `302`).
-- [x] sign-in → `/api/me` `200` → sign-out → `/api/me` `401`.
-- [x] With a session, the request to WebAPI carries the session's token (stub handler asserts the header).
-- [x] With the lifetime shortened to 1 minute, `/api/me` returns `401` after it passes (criterion 5).
-- [x] CSRF filter on signed-in mutations: missing or wrong `X-CSRF-Token` → `403` (session still active); correct → allowed.
-
-**Files:** `BearerTokenHandler.cs`, `Program.cs`, `Controllers/BillsController.cs`, `HealthPortal.IntegrationTests/*` (new, + slnx) · **Scope:** M
-
----
-
-## Phase 4: Next.js
-
-### - [x] I9: Cookie relay, Server Actions, sign-in/sign-up pages
-
-**Description:** First prove the relay: a `signIn` Server Action calls the BFF, copies `ha_session` from
-`Set-Cookie` via `cookies().set()` (same attributes), and `redirect("/")`. Then `signUp` and `signOut`
-(the latter calls the BFF and deletes the cookie). Pages `/sign-in` and `/sign-up`: labelled fields,
-`useActionState` errors with `role="alert"`, a link between the two, client-side `minLength=12`.
-
-**Acceptance criteria:**
-- [x] After signing in, the browser holds `ha_session` (HttpOnly) and no JWT anywhere.
-- [x] Vitest: both forms render labelled inputs and show a server error message.
-- [x] `npm run build` still shows `○ /about`.
-
-**Files:** `web/app/actions/auth.ts`, `web/app/sign-in/page.tsx`, `web/app/sign-up/page.tsx`, `web/components/AuthForm.tsx` (+ `.test.tsx`), `web/lib/bff.ts` · **Scope:** M
-
----
-
-### - [x] I9b: MFA step in the BFF and Next.js
-
-**Description:** BFF: `/api/auth/sign-in` handles `mfa_required` (sets the encrypted `ha_mfa` cookie, 10 min),
-`/api/auth/mfa/verify` (sets `ha_session` and, when trusted, `ha_device` for 30 days; clears `ha_mfa`),
-`/api/auth/mfa/resend`; sign-in sends the `ha_device` secret to WebAPI. Next.js: `/sign-in/verify` page
-(labelled code field, "Trust this device for 30 days" checkbox ticked by default, Resend button, errors
-with `role="alert"`); Server Actions relay all three cookies like `ha_session`.
-
-**Acceptance criteria:**
-- [x] BFF integration: MFA-required sign-in sets only `ha_mfa`; verify sets `ha_session` (+ `ha_device`); a trusted device signs in without MFA.
-- [x] Vitest: the verify form renders its labels, the checkbox defaults to checked, and errors show.
-- [x] Manual (dev loop): spec criterion 12.
-
-**Files:** HealthPortal `Controllers/AuthController.cs`, `ApiClient.cs`, tests; `web/app/sign-in/verify/page.tsx`, `web/app/actions/auth.ts`, `web/components/VerifyCodeForm.tsx` (+ test) · **Scope:** M
-
----
-
-### - [x] I10: `proxy.ts`, `getCurrentUser()`, header, bills with session
-
-**Description:** `proxy.ts`: no cookie on `/` → redirect `/sign-in`; a cookie on `/sign-in` or `/sign-up` →
-redirect `/`. The decision is a pure function, unit-tested. `lib/session.ts` `getCurrentUser()` forwards the
-cookie to `/api/me` and redirects on `401`. The header shows the email + a sign-out button inside `<Suspense>`.
-`getBills()` forwards the cookie. The sign-out form carries the CSRF token from `getCurrentUser()` in a hidden field, and the `signOut` action sends it as `X-CSRF-Token`.
-
-**Acceptance criteria:**
-- [x] Vitest: the redirect decision covers every path (`/`, `/about`, `/sign-in`, `/sign-up`, with and without a cookie).
-- [x] `npm run build`: `◐ /`, `○ /about`; lint clean.
-- [x] Manual (dev loop): spec criteria 1–4 and 8 in the browser.
-
-**Files:** `web/proxy.ts` (+ `web/lib/redirects.ts` + test), `web/lib/session.ts`, `web/app/layout.tsx`, `web/app/page.tsx`, `web/lib/bff.ts` · **Scope:** M
-
----
-
-## Checkpoint C: full flow in the dev loop
-- [x] Spec criteria 1–8, 10–12 pass with the four terminals *(1–4, 8, 10 (DB row) and 12 live in a browser; 5, 6, 7, 10 (replay) and 11 by the integration tests)*
-- [x] Review with you
-
----
-
-## Phase 5: Containers and CI
-
-### - [ ] I11: Compose + CI
-
-**Description:** `ApplicationServer/EmailAPI/Dockerfile` (same pattern as WebAPI). Compose:
-- `mail` (pinned Mailpit, `8025` published);
-- `email` (not published, `Smtp__Host=mail`);
-- `api` gets `EmailApi__BaseUrl` and `Jwt__SigningKey` with a local-only default;
-- `portal` gets a named volume for its Data Protection keys.
-
-CI:
-- the `dotnet` job tests `EmailAPI.slnx`;
-- the `stack` smoke test is rewritten per the spec (sign-in page, redirect, register → token → bills, Mailpit message).
-
-**Acceptance criteria:**
-- [ ] `docker compose up --build --wait` from an empty volume; spec criteria 1–12 in the browser against containers. *(you, later: on this machine Norton's TLS scanning breaks `dotnet restore` inside `docker build`)*
-- [x] `docker compose ps` publishes only 3000, 5433, 8025. *(from `docker compose config`; the images still need building)*
-- [ ] `actionlint` clean; the stack smoke test passes locally from a clean clone. *(actionlint 1.7.9 + shellcheck clean; smoke test: you, later)*
-
-**Files:** `ApplicationServer/EmailAPI/Dockerfile`, `compose.yaml`, `.github/workflows/ci.yml` · **Scope:** M
-
----
-
-### - [x] I12: Docs; mark identity implemented
-
-**Description:** Fold the new commands (signing-key user-secret, EmailAPI, Mailpit, four terminals)
-into `SPEC-foundation.md`'s Commands and the delivery ports. Mark `SPEC-identity.md` implemented.
-
-**Files:** `spec/SPEC-foundation.md`, `spec/SPEC-delivery.md`, `spec/SPEC-identity.md` · **Scope:** XS
-
----
-
-## Checkpoint D: identity complete
-- [ ] Spec criteria 1–13 pass; CI green on a tag (push and tag confirmed with you)
+## Checkpoint C: logging complete
+- [ ] Spec criteria 1–7 in Compose; CI green on a tag (push and tag confirmed with you)
 - [ ] Review with you

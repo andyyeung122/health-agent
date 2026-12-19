@@ -1,6 +1,6 @@
 # Spec: logging — V1
 
-Status: DRAFT 2026-12-19
+Status: APPROVED 2026-12-19
 Module id: `logging` (see [capability-map.md](capability-map.md)) · Depends on: `identity` (EmailAPI, implemented)
 
 ## Objective
