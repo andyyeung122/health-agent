@@ -74,11 +74,13 @@ git tag v0.1.0 && git push origin v0.1.0      # runs the workflow
 
 ```
 .dockerignore                         → keeps bin/, obj/, node_modules/, .next/, .git/, .env* out of builds
-.config/dotnet-tools.json             → pins dotnet-ef 10.0.15
+.config/dotnet-tools.json             → pins dotnet-ef 10.0.16
 compose.yaml                          → db, migrate, api, portal, web (+ mail, email: identity)
 ApplicationServer/WebAPI/Dockerfile   → stages: build → bundle (migration bundle) → runtime
 WebServer/HealthPortal/Dockerfile     → stages: build → runtime
 ApplicationServer/EmailAPI/Dockerfile → stages: build → runtime (added by identity)
+                                        (all three .NET images also copy Tools/LoggingService/: logging)
+scripts/stack-smoke.sh, stack-alert.sh → the stack job's checks (identity, logging)
 web/Dockerfile                        → stages: deps → build → runtime (standalone)
 .github/workflows/ci.yml              → jobs: dotnet, web, stack (compose smoke test)
 ```
@@ -98,6 +100,8 @@ and `global.json` apply to every .NET build.
 | api | `Jwt__SigningKey`, `EmailApi__BaseUrl` | `${JWT_SIGNING_KEY:-<local-only default>}`, `http://email:8080` (identity) |
 | portal | `DataProtection__KeysPath` | `/keys`, on the `portal-keys` named volume, so a restart doesn't sign everyone out (identity) |
 | email | `Smtp__Host`, `Smtp__Port`, `Smtp__UseTls` | `mail`, `1025`, `false` (Mailpit; identity) |
+| api, portal, email | `Alerts__EmailApiBaseUrl` | `http://email:8080` (logging) |
+| email | `Alerts__To__0` | `alerts@health-agent.local`; EmailAPI won't start without a recipient (logging) |
 
 Ports published to your machine: **only `3000` (web), `5433` (db, mapped to its internal 5432) and `8025` (Mailpit's inbox, added by identity)**. The api, portal and email services are
 reachable only inside the Compose network, which mirrors the rule that the browser never calls
@@ -114,9 +118,9 @@ on:
 
 | Job | Steps |
 |---|---|
-| `dotnet` | setup .NET 10 → `dotnet tool restore` → build and test both solutions (Testcontainers uses the runner's Docker) |
+| `dotnet` | setup .NET 10 → `dotnet tool restore` → build and test all four solutions (Testcontainers uses the runner's Docker) |
 | `web` | setup Node 26 → `npm ci` → lint → test → build |
-| `stack` | needs `dotnet` and `web` → `docker compose up --build --wait` → `/sign-in` serves and `/` redirects to it → `scripts/stack-smoke.sh` in a curl container on the Compose network (register → MFA code from Mailpit → verify → `/bills` contains "Northgate Imaging" → welcome email listed; updated by identity) → `docker compose down -v` |
+| `stack` | needs `dotnet` and `web` → `docker compose up --build --wait` → `/sign-in` serves and `/` redirects to it → `scripts/stack-smoke.sh` in a curl container on the Compose network (register → MFA code from Mailpit → verify → `/bills` contains "Northgate Imaging" → welcome email listed; updated by identity) → stop `db`, then `scripts/stack-alert.sh` (a `500`, and WebAPI's alert in Mailpit; logging) → `docker compose down -v` |
 
 No images are pushed anywhere yet. Pushing versioned images to Azure Container Registry
 belongs to `cloud`.

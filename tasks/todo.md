@@ -90,23 +90,23 @@ Development config: `Alerts:To: ["alerts@health-agent.local"]`; the test factori
 
 ## Checkpoint A: library and endpoint
 - [x] All four solutions green; curl `POST localhost:5300/emails/alert` → email in Mailpit
-- [ ] Review with you
+- [x] Review with you
 
 ---
 
 ## Phase 3: Plug into the apps
 
-### - [ ] L5: WebAPI: `AddAlerts`, exception handler, Dockerfile
+### - [x] L5: WebAPI: `AddAlerts`, exception handler, Dockerfile
 
 **Description:** `ProjectReference` to the library; `builder.AddAlerts()`, `AddProblemDetails()`,
 `app.UseExceptionHandler()` (before auth). `appsettings.Development.json`: `Alerts:EmailApiBaseUrl` =
-`http://localhost:5300`. Test factories blank it. One new integration test maps a throwing endpoint and swaps
+`http://localhost:5300`. Test factories blank it. One new integration test uses a dead database (a real failure, instead of a test-only throwing endpoint) and swaps
 the alert client's handler for a stub. The Dockerfile copies the library's props and csproj before restore, and its source before publish.
 
 **Acceptance criteria:**
-- [ ] Integration: the throwing endpoint → `500` ProblemDetails without the exception message; the stub gets an alert from `WebAPI` with the handler's category.
-- [ ] All existing WebAPI tests pass, and none post to `localhost:5300`.
-- [ ] `docker build -f ApplicationServer/WebAPI/Dockerfile .` succeeds (or noted as blocked by Norton, for you or CI).
+- [x] Integration: the throwing endpoint → `500` ProblemDetails without the exception message; the stub gets an alert from `WebAPI` with the handler's category.
+- [x] All existing WebAPI tests pass, and none post to `localhost:5300`.
+- [x] `docker build -f ApplicationServer/WebAPI/Dockerfile .` succeeds (or noted as blocked by Norton, for you or CI). *(blocked by Norton; the build stage's COPY/restore/publish steps replayed on the host for all three apps)*
 
 **Verification:** `dotnet test --solution ApplicationServer/WebAPI/WebAPI.slnx`; dev loop: stop Postgres, call `/bills` → alert in Mailpit
 
@@ -114,13 +114,13 @@ the alert client's handler for a stub. The Dockerfile copies the library's props
 
 ---
 
-### - [ ] L6: HealthPortal: `AddAlerts`, exception handler, Dockerfile
+### - [x] L6: HealthPortal: `AddAlerts`, exception handler, Dockerfile
 
 **Description:** Same as L5 for HealthPortal (its `HealthPortal.IntegrationTests` factory, its Dockerfile).
 
 **Acceptance criteria:**
-- [ ] Integration: a throwing endpoint → `500` ProblemDetails without the exception message; one alert from `HealthPortal` reaches the stub.
-- [ ] All existing HealthPortal tests pass; `docker build` as in L5.
+- [x] Integration: a throwing endpoint → `500` ProblemDetails without the exception message; one alert from `HealthPortal` reaches the stub.
+- [x] All existing HealthPortal tests pass; `docker build` as in L5.
 
 **Verification:** `dotnet test --solution WebServer/HealthPortal/HealthPortal.slnx`; dev loop: stop WebAPI, load `/` → alert in Mailpit
 
@@ -128,14 +128,14 @@ the alert client's handler for a stub. The Dockerfile copies the library's props
 
 ---
 
-### - [ ] L7: EmailAPI: `AddAlerts`, exception handler, Dockerfile
+### - [x] L7: EmailAPI: `AddAlerts`, exception handler, Dockerfile
 
 **Description:** Same for EmailAPI. Its base URL points at itself (`http://localhost:5300` in Development).
 
 **Acceptance criteria:**
-- [ ] Integration (Mailpit): a throwing endpoint → `500`, and an alert from `EmailAPI` lands in Mailpit, sent through its own endpoint.
-- [ ] Mailpit stopped: a failed welcome email gives at most one alert attempt per cooldown (logs show one `Warning`, no loop).
-- [ ] All existing EmailAPI tests pass; `docker build` as in L5.
+- [x] Integration (Mailpit): a throwing endpoint → `500`, and an alert from `EmailAPI` lands in Mailpit, sent through its own endpoint.
+- [x] Mailpit stopped: a failed welcome email gives at most one alert attempt per cooldown (logs show one `Warning`, no loop).
+- [x] All existing EmailAPI tests pass; `docker build` as in L5.
 
 **Verification:** `dotnet test --solution ApplicationServer/EmailAPI/EmailAPI.slnx`
 
@@ -144,7 +144,7 @@ the alert client's handler for a stub. The Dockerfile copies the library's props
 ---
 
 ## Checkpoint B: alerts in the dev loop
-- [ ] Spec criteria 1–4 in the dev loop (stop the db / WebAPI / EmailAPI terminal instead of a container)
+- [x] Spec criteria 1–4 in the dev loop (stop the db / WebAPI / EmailAPI terminal instead of a container)
 - [ ] Review with you
 
 ---
@@ -155,19 +155,19 @@ the alert client's handler for a stub. The Dockerfile copies the library's props
 
 **Description:** `compose.yaml`: `Alerts__EmailApiBaseUrl: http://email:8080` on `api`, `portal`, `email`;
 (`Alerts__To__0` on `email` landed with L4.) CI: the `dotnet` job tests `Tools/LoggingService/LoggingService.slnx`.
-The `stack` job, after the existing smoke test: stop `db`, call `/bills` with the smoke test's token from the curl container, start `db`, then
+The `stack` job, after the existing smoke test: stop `db`, run `scripts/stack-alert.sh` in the curl container (it registers, which needs no token), and
 poll Mailpit's API until an alert from WebAPI to `alerts@health-agent.local` shows (time-limited).
 
 **Acceptance criteria:**
-- [ ] `docker compose config` shows the new env; nothing new is published.
-- [ ] `actionlint` clean.
-- [ ] The stack job's alert check passes (locally if Norton allows, otherwise in CI on a tag you confirm).
+- [x] `docker compose config` shows the new env; nothing new is published.
+- [x] `actionlint` clean.
+- [ ] The stack job's alert check passes (locally if Norton allows, otherwise in CI on a tag you confirm). *(open: `scripts/stack-alert.sh` passes in the curl container against Production-mode apps on the host, not yet against the Compose stack)*
 
 **Files:** `compose.yaml`, `.github/workflows/ci.yml`, `scripts/stack-smoke.sh` (or a new `scripts/stack-alert.sh`) · **Scope:** S
 
 ---
 
-### - [ ] L9: Docs; mark logging implemented
+### - [x] L9: Docs; mark logging implemented
 
 **Description:** `SPEC-foundation.md` Commands gain the library's build/test lines; `SPEC-delivery.md`'s layout and
 CI job lists include `Tools/LoggingService/`. Mark `SPEC-logging.md` implemented, naming anything still unverified.

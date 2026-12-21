@@ -72,6 +72,8 @@ dotnet build ApplicationServer/EmailAPI/EmailAPI.slnx
 dotnet test --solution ApplicationServer/EmailAPI/EmailAPI.slnx
 dotnet build WebServer/HealthPortal/HealthPortal.slnx
 dotnet test --solution WebServer/HealthPortal/HealthPortal.slnx
+dotnet build Tools/LoggingService/LoggingService.slnx          # shared library (logging): Error/Critical logs → alert emails
+dotnet test --solution Tools/LoggingService/LoggingService.slnx
 npm run lint --prefix web
 npm test --prefix web
 npm run build --prefix web

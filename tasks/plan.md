@@ -57,20 +57,20 @@ L4 can be built alongside L1–L3. L5–L7 are independent of each other once L3
 
 ### Checkpoint A: library and endpoint
 - [x] All four solutions green; curl `POST /emails/alert` (dev loop) → email in Mailpit
-- [ ] Review with you
+- [x] Review with you
 
 ### Phase 3: Plug into the apps
-- [ ] L5: WebAPI: `AddAlerts`, exception handler, Dockerfile
-- [ ] L6: HealthPortal: same
-- [ ] L7: EmailAPI: same
+- [x] L5: WebAPI: `AddAlerts`, exception handler, Dockerfile
+- [x] L6: HealthPortal: same
+- [x] L7: EmailAPI: same
 
 ### Checkpoint B: alerts in the dev loop
-- [ ] Spec criteria 1–4 in the dev loop (stop the db / WebAPI / EmailAPI terminal instead of a container)
+- [x] Spec criteria 1–4 in the dev loop (stop the db / WebAPI / EmailAPI terminal instead of a container)
 - [ ] Review with you
 
 ### Phase 4: Containers, CI, docs
 - [ ] L8: Compose env + CI
-- [ ] L9: Docs; mark logging implemented
+- [x] L9: Docs; mark logging implemented
 
 ### Checkpoint C: logging complete
 - [ ] Spec criteria 1–7 in Compose; CI green on a tag (push and tag confirmed with you)

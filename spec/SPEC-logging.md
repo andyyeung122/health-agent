@@ -1,6 +1,6 @@
 # Spec: logging — V1
 
-Status: APPROVED 2026-12-19
+Status: IMPLEMENTED 2026-12-21 (criteria 1–6 verified in the dev loop and by tests; not yet verified: the Compose stack, including its alert check, and CI on a tag)
 Module id: `logging` (see [capability-map.md](capability-map.md)) · Depends on: `identity` (EmailAPI, implemented)
 
 ## Objective
@@ -126,7 +126,7 @@ The subject's last part is the top exception type, or the category if there is n
 dotnet build Tools/LoggingService/LoggingService.slnx
 dotnet test --solution Tools/LoggingService/LoggingService.slnx
 
-# dev loop: unchanged (four terminals + `docker compose up -d db mail`). Development config turns
+# dev loop: unchanged (four terminals, Postgres and `mailpit-dev`; see SPEC-foundation.md). Development config turns
 # alerts on (Alerts:EmailApiBaseUrl = http://localhost:5300); alerts arrive in Mailpit, http://localhost:8025
 ```
 
@@ -189,11 +189,11 @@ public void Log<TState>(LogLevel level, EventId eventId, TState state, Exception
   and two sends, with the subject from the template; a recipient field in the request is ignored; each invalid field (CR/LF, oversized,
   bad level) → `400` and no send; the sender throws → `502`; no `Alerts:To` → the app refuses to start.
 - **EmailAPI integration test** (Mailpit container): `POST /emails/alert` → Mailpit lists one message to the configured address.
-- **WebAPI and HealthPortal integration tests**, one each: the factory maps a test-only endpoint that throws and points
-  `Alerts:EmailApiBaseUrl` at a stub handler. Calling it returns a `500` ProblemDetails without the exception message,
+- **WebAPI and HealthPortal integration tests**, one each: with the database (or WebAPI) unreachable and
+  `Alerts:EmailApiBaseUrl` pointed at a stub handler, a request returns a `500` ProblemDetails without the exception message,
   and the stub receives one alert from that app. The other test factories set `Alerts:EmailApiBaseUrl` to empty, so
   tests never post to `localhost:5300` (Development config turns alerts on).
-- **CI `stack` job:** stop `db`, call `/bills` with a token, start `db` again. Mailpit lists an alert from WebAPI to `alerts@health-agent.local`.
+- **CI `stack` job:** stop `db`, then `scripts/stack-alert.sh` registers a user and expects a `500`. Mailpit lists an alert from WebAPI to `alerts@health-agent.local`.
 
 ## Boundaries
 
@@ -212,7 +212,8 @@ public void Log<TState>(LogLevel level, EventId eventId, TState state, Exception
 1. In the Compose stack, with `db` stopped, a signed-in request that reaches WebAPI returns a generic `500`.
    Within a minute Mailpit shows an alert from WebAPI to `alerts@health-agent.local`, naming the exception type.
    It contains no email address, token, cookie or exception message.
-2. Repeating that request 20 times within 15 minutes sends no more alert emails than the first request did.
+2. Repeating that request 20 times within 15 minutes sends at most one email per kind of error (alert key), not one per request.
+   (A stopped database gives about five: EF Core, the JWT handler and the exception handler each log their own error.)
    The first alert after the cooldown says how many were suppressed.
 3. With `api` stopped, a dashboard load makes HealthPortal raise its own alert, and the browser gets the
    app's error page, not exception text.
