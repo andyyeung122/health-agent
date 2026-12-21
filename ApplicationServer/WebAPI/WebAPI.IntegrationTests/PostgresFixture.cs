@@ -7,8 +7,10 @@ using Microsoft.AspNetCore.TestHost;
 using Moq;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using Testcontainers.PostgreSql;
 using WebAPI.Data;
+using WebAPI.Models;
 
 [assembly: AssemblyFixture(typeof(WebAPI.IntegrationTests.PostgresFixture))]
 
@@ -61,11 +63,53 @@ public sealed class PostgresFixture : WebApplicationFactory<Program>, IAsyncLife
         return await verified.Content.ReadFromJsonAsync<JsonElement>(ct);
     }
 
-    // Registers a fresh user and returns a client that sends its bearer token.
-    public async Task<(HttpClient Client, string Email, string Token)> CreateSignedInClient()
+    // The same server, another database (created by whoever migrates it).
+    public string ConnectionString(string database) =>
+        new NpgsqlConnectionStringBuilder(_postgres.GetConnectionString()) { Database = database }.ConnectionString;
+
+    public async Task<string> CreateUser()
     {
         var email = $"user-{Guid.NewGuid():N}@example.com";
         (await Register(email)).EnsureSuccessStatusCode();
+        return email;
+    }
+
+    public async Task<Guid> UserId(string email)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return await db.Users.Where(u => u.Email == email).Select(u => u.Id).SingleAsync(TestContext.Current.CancellationToken);
+    }
+
+    // A fictional bill owned by this user, straight into the database. Returns its id.
+    public async Task<int> AddBill(string ownerEmail, DateOnly serviceDate, decimal? savedAmount = null, int lineItems = 0)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var bill = new Bill
+        {
+            OwnerId = await UserId(ownerEmail),
+            ProviderName = "Northgate Imaging",
+            Description = "MRI, left knee",
+            ServiceDate = serviceDate,
+            BilledAmount = 1840.00m,
+            SavedAmount = savedAmount,
+            Status = BillStatus.Uploaded,
+            FileName = Guid.NewGuid().ToString(),
+            FileType = "application/pdf",
+        };
+        db.Bills.Add(bill);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        for (var i = 1; i <= lineItems; i++)
+            db.BillLineItems.Add(new BillLineItem { BillId = bill.Id, Description = $"Item {i}", Amount = 10m * i });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        return bill.Id;
+    }
+
+    // Registers a fresh user and returns a client that sends its bearer token.
+    public async Task<(HttpClient Client, string Email, string Token)> CreateSignedInClient()
+    {
+        var email = await CreateUser();
         var token = (await SignIn(email)).GetProperty("accessToken").GetString()!;
         var client = CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);

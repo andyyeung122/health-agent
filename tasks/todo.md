@@ -10,16 +10,16 @@ committed. Nothing is pushed without asking.
 
 ## Phase 1: My own bills, and uploads (backend)
 
-### - [ ] B1: Owners, line-item table, migration
+### - [x] B1: Owners, line-item table, migration
 
 **Description:** `Bill` gains `OwnerId`, `FileName`, `FileType`; new `BillLineItem`. Remove the `HasData` seeds. Migration
 `AddBillOwnersAndLineItems` (delete the seeds, then add the columns; strip EF's placeholder defaults). `GET /bills` reads through `MyBills`.
 Tests that relied on the seeds insert their own bills through one fixture helper. `stack-smoke.sh` expects `[]` for a new user until B11.
 
 **Acceptance criteria:**
-- [ ] Integration: a new user gets `[]`; users A and B each see only their own bills, newest service date first, JSON unchanged.
-- [ ] Integration: a database at `AddMfa` with the 4 seeds migrates to zero bills; one with an extra ownerless bill fails and keeps it.
-- [ ] Integration: Postgres rejects a bill without an owner, an unknown `file_type`, and a line item with amount 0; deleting a user deletes their bills and line items.
+- [x] Integration: a new user gets `[]`; users A and B each see only their own bills, newest service date first, JSON unchanged.
+- [x] Integration: a database at `AddMfa` with the 4 seeds migrates to zero bills; one with an extra ownerless bill fails and keeps it.
+- [x] Integration: Postgres rejects a bill without an owner, an unknown `file_type`, and a line item with amount 0; deleting a user deletes their bills and line items.
 
 **Verification:** `dotnet test --solution ApplicationServer/WebAPI/WebAPI.slnx`
 

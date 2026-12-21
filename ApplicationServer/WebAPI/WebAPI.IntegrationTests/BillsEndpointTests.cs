@@ -6,35 +6,39 @@ namespace WebAPI.IntegrationTests;
 public class BillsEndpointTests(PostgresFixture fixture)
 {
     [Fact]
-    public async Task GetBills_ReturnsSeededBills_NewestServiceDateFirst()
+    public async Task GetBills_NewUser_GetsNone()
+    {
+        var (client, _, _) = await fixture.CreateSignedInClient();
+
+        Assert.Equal("[]", await client.GetStringAsync("/bills", TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task GetBills_ReturnsOnlyMyBills_NewestServiceDateFirst()
     {
         var ct = TestContext.Current.CancellationToken;
-        var (client, _, _) = await fixture.CreateSignedInClient();
+        var (client, email, _) = await fixture.CreateSignedInClient();
+        var (_, otherEmail, _) = await fixture.CreateSignedInClient();
+        var older = await fixture.AddBill(email, new DateOnly(2026, 9, 14), savedAmount: 612.50m);
+        var newer = await fixture.AddBill(email, new DateOnly(2026, 11, 5));
+        await fixture.AddBill(otherEmail, new DateOnly(2026, 10, 1));
+
         var response = await client.GetAsync("/bills", ct);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
         var bills = json.RootElement.EnumerateArray().ToList();
-
-        Assert.Equal([3, 4, 1, 2], bills.Select(b => b.GetProperty("id").GetInt32()));
-        Assert.Equal(["2026-11-05", "2026-10-21", "2026-10-02", "2026-09-14"],
-            bills.Select(b => b.GetProperty("serviceDate").GetString()));
-        Assert.Equal(["uploaded", "reviewing", "negotiating", "resolved"],
-            bills.Select(b => b.GetProperty("status").GetString()));
-    }
-
-    [Fact]
-    public async Task GetBills_SavedAmountIsNull_WhenNoSavingsFound()
-    {
-        var ct = TestContext.Current.CancellationToken;
-        var (client, _, _) = await fixture.CreateSignedInClient();
-        using var json = JsonDocument.Parse(await client.GetStringAsync("/bills", ct));
-        var byId = json.RootElement.EnumerateArray().ToDictionary(b => b.GetProperty("id").GetInt32());
-
-        Assert.Equal(JsonValueKind.Null, byId[3].GetProperty("savedAmount").ValueKind);
-        Assert.Equal(612.50m, byId[1].GetProperty("savedAmount").GetDecimal());
-        Assert.Equal(1840.00m, byId[1].GetProperty("billedAmount").GetDecimal());
-        Assert.Equal("Northgate Imaging", byId[1].GetProperty("providerName").GetString());
-        Assert.Equal("MRI, left knee", byId[1].GetProperty("description").GetString());
+        Assert.Equal([newer, older], bills.Select(b => b.GetProperty("id").GetInt32()));
+        Assert.Equal(JsonValueKind.Null, bills[0].GetProperty("savedAmount").ValueKind);
+        var bill = bills[1];
+        Assert.Equal("Northgate Imaging", bill.GetProperty("providerName").GetString());
+        Assert.Equal("MRI, left knee", bill.GetProperty("description").GetString());
+        Assert.Equal("2026-09-14", bill.GetProperty("serviceDate").GetString());
+        Assert.Equal(1840.00m, bill.GetProperty("billedAmount").GetDecimal());
+        Assert.Equal(612.50m, bill.GetProperty("savedAmount").GetDecimal());
+        Assert.Equal("uploaded", bill.GetProperty("status").GetString());
+        // Only the dashboard's fields: nothing about the stored file.
+        Assert.Equal(["id", "providerName", "description", "serviceDate", "billedAmount", "savedAmount", "status"],
+            bill.EnumerateObject().Select(p => p.Name));
     }
 }

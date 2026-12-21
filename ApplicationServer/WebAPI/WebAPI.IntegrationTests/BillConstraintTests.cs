@@ -2,58 +2,73 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using WebAPI.Data;
-using WebAPI.Models;
 
 namespace WebAPI.IntegrationTests;
 
 public class BillConstraintTests(PostgresFixture fixture)
 {
-    [Theory]
-    [InlineData(100.0, 150.0, "uploaded")]  // saved more than billed
-    [InlineData(-1.0, null, "uploaded")]    // negative billed amount
-    [InlineData(100.0, null, "paid")]       // unknown status
-    public async Task Insert_ViolatingCheckConstraint_IsRejectedByPostgres(double billed, double? saved, string status)
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private async Task<PostgresException> Rejected(FormattableString sql)
     {
         using var scope = fixture.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlAsync(sql, Ct));
+    }
+
+    [Theory]
+    [InlineData(100.0, 150.0, "uploaded", "application/pdf")]  // saved more than billed
+    [InlineData(-1.0, null, "uploaded", "application/pdf")]    // negative billed amount
+    [InlineData(100.0, null, "paid", "application/pdf")]       // unknown status
+    [InlineData(100.0, null, "uploaded", "text/html")]         // unknown file type
+    public async Task Insert_ViolatingCheckConstraint_IsRejectedByPostgres(double billed, double? saved, string status, string fileType)
+    {
+        var owner = await fixture.UserId(await fixture.CreateUser());
         var billedAmount = (decimal)billed;
         var savedAmount = (decimal?)saved;
 
-        var ex = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlAsync(
-            $"""
-            INSERT INTO bills (provider_name, description, service_date, billed_amount, saved_amount, status)
-            VALUES ('Test Provider', 'Test', '2026-01-01', {billedAmount}, {savedAmount}, {status})
-            """,
-            TestContext.Current.CancellationToken));
+        var ex = await Rejected($"""
+            INSERT INTO bills (owner_id, provider_name, description, service_date, billed_amount, saved_amount, status, file_name, file_type)
+            VALUES ({owner}, 'Test Provider', 'Test', '2026-01-01', {billedAmount}, {savedAmount}, {status}, 'x', {fileType})
+            """);
 
         Assert.Equal(PostgresErrorCodes.CheckViolation, ex.SqlState);
     }
 
     [Fact]
-    public async Task Insert_ValidBill_SucceedsAfterSeedData()
+    public async Task Insert_WithoutOwner_IsRejected()
     {
+        var ex = await Rejected($"""
+            INSERT INTO bills (provider_name, description, service_date, billed_amount, status, file_name, file_type)
+            VALUES ('Test Provider', 'Test', '2026-01-01', 100, 'uploaded', 'x', 'application/pdf')
+            """);
+
+        Assert.Equal(PostgresErrorCodes.NotNullViolation, ex.SqlState);
+    }
+
+    [Fact]
+    public async Task LineItem_WithZeroAmount_IsRejected()
+    {
+        var bill = await fixture.AddBill(await fixture.CreateUser(), new DateOnly(2026, 1, 1));
+
+        var ex = await Rejected($"INSERT INTO bill_line_items (bill_id, description, amount) VALUES ({bill}, 'MRI', 0)");
+
+        Assert.Equal(PostgresErrorCodes.CheckViolation, ex.SqlState);
+    }
+
+    [Fact]
+    public async Task DeletingAUser_DeletesTheirBillsAndLineItems()
+    {
+        var email = await fixture.CreateUser();
+        var bill = await fixture.AddBill(email, new DateOnly(2026, 1, 1), lineItems: 2);
         using var scope = fixture.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var ct = TestContext.Current.CancellationToken;
-        // Rolled back on dispose, so other tests still see only the seeded rows.
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        Assert.Equal(1, await db.Bills.CountAsync(b => b.Id == bill, Ct)); // ids start at 100: no clash with the old seeds
+        Assert.True(bill >= 100);
 
-        var bill = new Bill
-        {
-            ProviderName = "Test Provider",
-            Description = "Test",
-            ServiceDate = new DateOnly(2026, 1, 1),
-            BilledAmount = 100m,
-            SavedAmount = 100m,
-            Status = BillStatus.Resolved,
-        };
-        db.Bills.Add(bill);
-        await db.SaveChangesAsync(ct);
+        await db.Users.Where(u => u.Email == email).ExecuteDeleteAsync(Ct);
 
-        Assert.True(bill.Id > 4, "new ids must not collide with the seeded ids 1-4");
-        var stored = await db.Database
-            .SqlQuery<string>($"SELECT status AS \"Value\" FROM bills WHERE id = {bill.Id}")
-            .SingleAsync(ct);
-        Assert.Equal("resolved", stored);
+        Assert.Equal(0, await db.Bills.CountAsync(b => b.Id == bill, Ct));
+        Assert.Equal(0, await db.BillLineItems.CountAsync(i => i.BillId == bill, Ct));
     }
 }

@@ -10,6 +10,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>(options)
 {
     public DbSet<Bill> Bills => Set<Bill>();
+    public DbSet<BillLineItem> BillLineItems => Set<BillLineItem>();
     public DbSet<UserSession> UserSessions => Set<UserSession>();
     public DbSet<MfaChallenge> MfaChallenges => Set<MfaChallenge>();
     public DbSet<TrustedDevice> TrustedDevices => Set<TrustedDevice>();
@@ -31,6 +32,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         modelBuilder.Entity<UserSession>().HasOne<AppUser>().WithMany().HasForeignKey(s => s.UserId);
         modelBuilder.Entity<MfaChallenge>().HasOne<AppUser>().WithMany().HasForeignKey(c => c.UserId);
         modelBuilder.Entity<TrustedDevice>().HasOne<AppUser>().WithMany().HasForeignKey(d => d.UserId);
+        modelBuilder.Entity<Bill>().HasOne<AppUser>().WithMany().HasForeignKey(b => b.OwnerId);
+        modelBuilder.Entity<BillLineItem>().HasOne<Bill>().WithMany().HasForeignKey(i => i.BillId);
 
         var bill = modelBuilder.Entity<Bill>();
 
@@ -39,9 +42,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             t.HasCheckConstraint("ck_bills_billed_amount", "billed_amount >= 0");
             t.HasCheckConstraint("ck_bills_saved_amount", "saved_amount BETWEEN 0 AND billed_amount");
             t.HasCheckConstraint("ck_bills_status", "status IN ('uploaded', 'reviewing', 'negotiating', 'resolved')");
+            t.HasCheckConstraint("ck_bills_file_type", "file_type IN ('application/pdf', 'image/jpeg', 'image/png')");
         });
 
-        // Seed rows use explicit ids 1-4, which don't advance the identity; start above them.
+        // The removed demo rows used ids 1-4; ids keep starting above them.
         bill.Property(b => b.Id).UseIdentityByDefaultColumn().HasIdentityOptions(startValue: 100);
         bill.Property(b => b.BilledAmount).HasPrecision(10, 2);
         bill.Property(b => b.SavedAmount).HasPrecision(10, 2);
@@ -50,12 +54,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             s => Enum.Parse<BillStatus>(s, true));
         bill.Property(b => b.CreatedAt).HasDefaultValueSql("now()");
 
-        // Fictional demo data, one bill per status.
-        var seededAt = new DateTimeOffset(2026, 11, 1, 0, 0, 0, TimeSpan.Zero);
-        bill.HasData(
-            new Bill { Id = 1, ProviderName = "Northgate Imaging", Description = "MRI, left knee", ServiceDate = new DateOnly(2026, 10, 2), BilledAmount = 1840.00m, SavedAmount = 612.50m, Status = BillStatus.Negotiating, CreatedAt = seededAt },
-            new Bill { Id = 2, ProviderName = "Lakeside Medical Center", Description = "Emergency room visit", ServiceDate = new DateOnly(2026, 9, 14), BilledAmount = 3275.40m, SavedAmount = 1210.00m, Status = BillStatus.Resolved, CreatedAt = seededAt },
-            new Bill { Id = 3, ProviderName = "Brookfield Family Clinic", Description = "Annual physical and lab work", ServiceDate = new DateOnly(2026, 11, 5), BilledAmount = 420.00m, SavedAmount = null, Status = BillStatus.Uploaded, CreatedAt = seededAt },
-            new Bill { Id = 4, ProviderName = "Summit Urgent Care", Description = "Urgent care visit, sprained wrist", ServiceDate = new DateOnly(2026, 10, 21), BilledAmount = 685.00m, SavedAmount = null, Status = BillStatus.Reviewing, CreatedAt = seededAt });
+        var lineItem = modelBuilder.Entity<BillLineItem>();
+        lineItem.ToTable(t => t.HasCheckConstraint("ck_bill_line_items_amount", "amount > 0"));
+        lineItem.Property(i => i.Amount).HasPrecision(10, 2);
     }
 }

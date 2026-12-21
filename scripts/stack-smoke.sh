@@ -37,8 +37,8 @@ echo "verify"
 token=$(curl -fsS -H 'Content-Type: application/json' \
   -d "{\"challengeId\":\"$challenge_id\",\"code\":\"$code\",\"trustDevice\":false}" "$API/auth/mfa/verify" | field accessToken)
 
-echo "bills with the token"
-curl -fsS -H "Authorization: Bearer $token" "$API/bills" | grep -q "Northgate Imaging"
+echo "bills with the token: a new user has none"
+[ "$(curl -fsS -H "Authorization: Bearer $token" "$API/bills")" = "[]" ]
 
 echo "welcome email listed"
 curl -fsS "$MAIL/api/v1/search?query=to:$EMAIL%20subject:Welcome" | grep -q '"Subject":"Welcome to Health Agent"'

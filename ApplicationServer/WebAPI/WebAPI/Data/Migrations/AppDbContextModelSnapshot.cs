@@ -17,7 +17,7 @@ namespace WebAPI.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -292,6 +292,20 @@ namespace WebAPI.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("description");
 
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("file_name");
+
+                    b.Property<string>("FileType")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("file_type");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
                     b.Property<string>("ProviderName")
                         .IsRequired()
                         .HasColumnType("text")
@@ -314,57 +328,53 @@ namespace WebAPI.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_bills");
 
+                    b.HasIndex("OwnerId")
+                        .HasDatabaseName("ix_bills_owner_id");
+
                     b.ToTable("bills", null, t =>
                         {
                             t.HasCheckConstraint("ck_bills_billed_amount", "billed_amount >= 0");
+
+                            t.HasCheckConstraint("ck_bills_file_type", "file_type IN ('application/pdf', 'image/jpeg', 'image/png')");
 
                             t.HasCheckConstraint("ck_bills_saved_amount", "saved_amount BETWEEN 0 AND billed_amount");
 
                             t.HasCheckConstraint("ck_bills_status", "status IN ('uploaded', 'reviewing', 'negotiating', 'resolved')");
                         });
+                });
 
-                    b.HasData(
-                        new
+            modelBuilder.Entity("WebAPI.Models.BillLineItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<int>("BillId")
+                        .HasColumnType("integer")
+                        .HasColumnName("bill_id");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
+                    b.HasKey("Id")
+                        .HasName("pk_bill_line_items");
+
+                    b.HasIndex("BillId")
+                        .HasDatabaseName("ix_bill_line_items_bill_id");
+
+                    b.ToTable("bill_line_items", null, t =>
                         {
-                            Id = 1,
-                            BilledAmount = 1840.00m,
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "MRI, left knee",
-                            ProviderName = "Northgate Imaging",
-                            SavedAmount = 612.50m,
-                            ServiceDate = new DateOnly(2026, 10, 2),
-                            Status = "negotiating"
-                        },
-                        new
-                        {
-                            Id = 2,
-                            BilledAmount = 3275.40m,
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Emergency room visit",
-                            ProviderName = "Lakeside Medical Center",
-                            SavedAmount = 1210.00m,
-                            ServiceDate = new DateOnly(2026, 9, 14),
-                            Status = "resolved"
-                        },
-                        new
-                        {
-                            Id = 3,
-                            BilledAmount = 420.00m,
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Annual physical and lab work",
-                            ProviderName = "Brookfield Family Clinic",
-                            ServiceDate = new DateOnly(2026, 11, 5),
-                            Status = "uploaded"
-                        },
-                        new
-                        {
-                            Id = 4,
-                            BilledAmount = 685.00m,
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Urgent care visit, sprained wrist",
-                            ProviderName = "Summit Urgent Care",
-                            ServiceDate = new DateOnly(2026, 10, 21),
-                            Status = "reviewing"
+                            t.HasCheckConstraint("ck_bill_line_items_amount", "amount > 0");
                         });
                 });
 
@@ -541,6 +551,26 @@ namespace WebAPI.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_asp_net_user_tokens_asp_net_users_user_id");
+                });
+
+            modelBuilder.Entity("WebAPI.Models.Bill", b =>
+                {
+                    b.HasOne("WebAPI.Models.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_bills_asp_net_users_owner_id");
+                });
+
+            modelBuilder.Entity("WebAPI.Models.BillLineItem", b =>
+                {
+                    b.HasOne("WebAPI.Models.Bill", null)
+                        .WithMany()
+                        .HasForeignKey("BillId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_bill_line_items_bills_bill_id");
                 });
 
             modelBuilder.Entity("WebAPI.Models.MfaChallenge", b =>
