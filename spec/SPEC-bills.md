@@ -1,6 +1,6 @@
 # Spec: bills — V1
 
-Status: DRAFT 2026-12-21
+Status: APPROVED 2026-12-21
 Module id: `bills` (see [capability-map.md](capability-map.md)) · Depends on: `identity`, `logging` (both implemented)
 
 ## Objective
@@ -46,7 +46,7 @@ WebAPI (Bearer). **Every query filters by the token's user**; someone else's bil
 | Endpoint | Request → Response |
 |---|---|
 | `GET /bills` | → `200`: **my** bills, same JSON as today, newest `serviceDate` first |
-| `GET /bills/{id}` | → `200` bill + `hasFile`, `lineItems: [{ id, description, amount }]` · `404` |
+| `GET /bills/{id}` | → `200` bill + `lineItems: [{ id, description, amount }]`, `demoControls` · `404` |
 | `POST /bills` | multipart `providerName, description, serviceDate, billedAmount, file` → `201 { id }`, status `uploaded` · `400` ValidationProblem · `413` over the size limit |
 | `GET /bills/{id}/file` | → `200` stream, `Content-Disposition: attachment; filename="bill-{id}.pdf"`, `X-Content-Type-Options: nosniff` · `404` |
 | `POST /bills/{id}/line-items` | `{ description, amount }` → `201 { id }` · `400` · `404` · `409` if not `uploaded` |
@@ -54,7 +54,7 @@ WebAPI (Bearer). **Every query filters by the token's user**; someone else's bil
 | `PATCH /bills/{id}/status` | `{ status, savedAmount? }` → `204` · `400` · `404` · `409` if it isn't the next step · **`404` for everyone unless `Bills:DemoControls` is `true`** |
 
 HealthPortal mirrors each one under `/api/bills/...` (cookie; `X-CSRF-Token` on every mutation) and passes status codes and
-ProblemDetails through. `GET /api/bills/{id}` also returns `demoControls`, so the page knows whether to show them.
+ProblemDetails through. Bill detail also carries `demoControls` (WebAPI's setting), so the page knows whether to show them.
 
 Validation (WebAPI is the authority; the form repeats it only for convenience):
 
@@ -89,7 +89,7 @@ One migration, `AddBillOwnersAndLineItems`:
 | Route | Content |
 |---|---|
 | `/` | as today, plus an "Upload a bill" link; each provider name links to its bill; with no bills, an empty state with the same link |
-| `/bills/new` | the upload form: labelled fields, accepted types and size stated, errors with `role="alert"`; typed fields survive an error |
+| `/bills/new` | the upload form: labelled fields, accepted types and size stated, errors with `role="alert"`; typed fields survive an error (browsers never refill a file field, so the file is chosen again). The form checks the 10 MB limit before sending: Next.js rejects a bigger body before our code runs, which would show the error page instead |
 | `/bills/[id]` | facts, progress, savings, file download, line items with their total, add/remove forms while `uploaded`; demo controls if enabled; `404` page for a bill that isn't mine |
 
 `proxy.ts` sends visitors without a cookie from `/bills/*` to `/sign-in`, like `/`. The CSRF token travels in a hidden field, as in sign-out.
@@ -192,7 +192,7 @@ if (bill is null) return NotFound();
 - Virus scanning: Microsoft Defender for Storage in `cloud`. Until then files are only ever downloaded by the person who uploaded them.
 - HEIC photos (iPhone default), image previews, removing location data from photos.
 - Paging and search on the dashboard; per-user storage quotas and rate limits.
-- A visual design pass (see Open Questions).
+- A visual design pass → its own delta, right after this module.
 
 ## Decisions
 
@@ -205,5 +205,5 @@ if (bill is null) return NotFound();
 
 ## Open Questions
 
-1. Is Decision 1 right, or should `bills` include a small advocate role now? Recommended: demo controls.
-2. `SPEC-foundation.md` promised a design pass "with `bills`". Recommended: a separate delta right after it, once these screens exist, so this module stays reviewable.
+None. Settled on approval (2026-12-21): demo controls rather than an advocate role (Decision 1), and the visual design
+pass that `SPEC-foundation.md` promised comes as its own delta right after this module.

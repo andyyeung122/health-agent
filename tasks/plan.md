@@ -1,93 +1,95 @@
-# Implementation Plan: logging
+# Implementation Plan: bills
 
-Source spec: [spec/SPEC-logging.md](../spec/SPEC-logging.md)
+Source spec: [spec/SPEC-bills.md](../spec/SPEC-bills.md)
 Task details: [tasks/todo.md](todo.md)
-Previous plans: [archive/](archive/) (identity's I11 stack checks are still open there, for you to run)
+Previous plans: [archive/](archive/) (still open there, for you: identity's I11 and logging's L8 checks on the Compose stack)
 
 ## Overview
 
-Build the library inside-out: first the part that turns a log entry into a safe alert (the privacy rule),
-then the sender with its throttle. In parallel, EmailAPI gets the endpoint those alerts post to. Then
-plug the library into each app one at a time, each with its Dockerfile, so every commit still builds in
-containers. Compose, CI and docs come last.
+Owners come first, because everything else depends on "only my bills". Then the upload path is built end to end
+(storage → WebAPI → HealthPortal → web), since it holds most of the risk. Line items and status follow as two
+smaller slices, each through all three apps. Smoke test, accessibility and docs come last.
 
 ## Dependency Graph
 
 ```
-L1 CA2254 = error (.editorconfig)                      ← first: may fail existing code
-L2 LoggingService: AlertLogger + Alert payload + queue (unit: levels, no PII, chains, non-blocking)
- └── L3 AlertSender: throttle + POST + failure handling (unit: Clock, stub handler)
-L4 EmailAPI: POST /emails/alert + AlertEmail + Alerts:To   ← independent of L2–L3 (contract in spec)
-      │
-      └──┬── L5 WebAPI wiring + Dockerfile (needs L3 + L4)
-         ├── L6 HealthPortal wiring + Dockerfile
-         └── L7 EmailAPI wiring + Dockerfile
-              └── L8 Compose env + CI (dotnet job, stack alert check)
-                   └── L9 docs; mark logging implemented
+B1 Owners, line-item table, migration; GET /bills shows only mine
+ └── B2 File store (Azurite) + file type from content
+      └── B3 WebAPI: upload, detail, download
+           └── B4 HealthPortal: pass-through
+                └── B5 web: upload form, empty state
+                     └── B6 web: bill page, download
+                          ├── B7 line items: WebAPI + HealthPortal ── B8 web
+                          └── B9 status: WebAPI + HealthPortal ────── B10 web
+                                                                      └── B11 stack smoke ── B12 a11y, criteria, docs
 ```
 
-L4 can be built alongside L1–L3. L5–L7 are independent of each other once L3 and L4 are done.
+B7–B8 and B9–B10 don't depend on each other.
 
 ## Architecture Decisions
 
-- **The throttle is a plain class** (`AlertThrottle`: given an alert key and the time, send or suppress, and
-  how many were suppressed). It is tested without HTTP or threads. `AlertSender` only reads the channel, asks
-  the throttle, and posts.
-- **One singleton `Channel<Alert>`** (bounded 100, `DropWrite`, single reader) is shared by the provider
-  (writer) and `AlertSender` (reader). `TryWrite` returning false counts a drop.
-- **Named `HttpClient`** (`AlertsExtensions.HttpClientName`, 5 s timeout) so tests can swap its primary
-  handler through `ConfigurePrimaryHttpMessageHandler` in the WebApplicationFactory.
-- **`AddAlerts()` registers nothing** but a startup log when `Alerts:EmailApiBaseUrl` is unset. That's why
-  test factories only have to blank one key.
-- **Two options classes on one `Alerts` section in EmailAPI:** the library's (`EmailApiBaseUrl`, …) and
-  EmailAPI's own `AlertRecipientsOptions` (`To`, validated on start).
-- **The JSON shape is the spec's contract**, posted with `PostAsJsonAsync` (web defaults, camelCase). L4 tests
-  against the same field names, so L3 and L4 can be built in either order.
-- **The time faker is a small `TimeProvider` subclass**, as in `MfaTests`. No new test package.
+- **One migration** (B1) creates all of the spec's schema, including the line-item table, so the seeded rows are dealt with once.
+  The placeholder defaults EF adds for new required columns are removed by hand: an insert without an owner must fail, not get a zero id.
+- **`MyBills` is the only way into the table** from `BillsController`. A theory test runs every `{id}` endpoint as another user, and each later task adds its endpoint to it.
+- **The file store is three methods** (`SaveAsync`, `OpenAsync`, `DeleteAsync`) over one private container, `bill-files`, which is created on save if missing.
+- **Size is checked explicitly in WebAPI** (`file.Length` → `413`). `RequestSizeLimit` (11 MB) in WebAPI and HealthPortal is only a backstop,
+  because the in-memory test server doesn't enforce it.
+- **HealthPortal forwards rather than re-models.** One `ForwardAsync` in `ApiClient` sends method, path, body and content type, and one helper copies back
+  the status, body and the download headers. Each route is still its own action, so nothing is reachable by accident. `GET /api/bills` stays as it is.
+- **The upload form checks the size in the browser**, because Next.js rejects a body over `bodySizeLimit` before the action runs. WebAPI remains the authority.
+- **Header on the new pages:** `@account/bills/[...path]/page.tsx` re-exports the existing account menu; without it, a reload of `/bills/*` would lose it.
+- **Adding a line item locks the bill's row**, so the 100 limit and the `uploaded` rule hold under simultaneous requests. Status uses one conditional `UPDATE`.
 
 ## Task List
 
-### Phase 1: The library
-- [x] L1: CA2254 as a build error
-- [x] L2: `AlertLogger` + `Alert` payload + bounded queue
-- [x] L3: `AlertSender`: throttle, post, failures
+### Phase 1: My own bills, and uploads (backend)
+- [ ] B1: Owners, line-item table, migration
+- [ ] B2: File store and file type
+- [ ] B3: WebAPI upload, detail, download
+- [ ] B4: HealthPortal pass-through
 
-### Phase 2: EmailAPI endpoint
-- [x] L4: `POST /emails/alert`, `AlertEmail`, `Alerts:To`
-
-### Checkpoint A: library and endpoint
-- [x] All four solutions green; curl `POST /emails/alert` (dev loop) → email in Mailpit
-- [x] Review with you
-
-### Phase 3: Plug into the apps
-- [x] L5: WebAPI: `AddAlerts`, exception handler, Dockerfile
-- [x] L6: HealthPortal: same
-- [x] L7: EmailAPI: same
-
-### Checkpoint B: alerts in the dev loop
-- [x] Spec criteria 1–4 in the dev loop (stop the db / WebAPI / EmailAPI terminal instead of a container)
+### Checkpoint A: upload through the BFF
+- [ ] All suites green; curl through HealthPortal uploads a PDF and downloads the same bytes
 - [ ] Review with you
 
-### Phase 4: Containers, CI, docs
-- [ ] L8: Compose env + CI
-- [x] L9: Docs; mark logging implemented
+### Phase 2: Upload in the browser
+- [ ] B5: Upload form, empty state, limits
+- [ ] B6: Bill page and download
 
-### Checkpoint C: logging complete
-- [ ] Spec criteria 1–7 in Compose; CI green on a tag (push and tag confirmed with you)
+### Checkpoint B: first complete flow
+- [ ] Spec criteria 1–4 and 7 in the dev loop, in a real browser with two users
+- [ ] Review with you
+
+### Phase 3: Line items and status
+- [ ] B7: Line items: WebAPI + HealthPortal
+- [ ] B8: Line items: web
+- [ ] B9: Status: WebAPI + HealthPortal
+- [ ] B10: Status: web
+
+### Checkpoint C: full lifecycle
+- [ ] Spec criteria 5 and 6 in the dev loop
+- [ ] Review with you
+
+### Phase 4: Stack, accessibility, docs
+- [ ] B11: Stack smoke test
+- [ ] B12: Accessibility, all criteria, docs
+
+### Checkpoint D: bills complete
+- [ ] Spec criteria 1–9; CI green on a tag (push and tag confirmed with you)
 - [ ] Review with you
 
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |
 |------|--------|------------|
-| Turning CA2254 into an error breaks existing code | Low | L1 is first and on its own; a grep finds no interpolated or concatenated templates today. |
-| `UseExceptionHandler` changes behaviour existing tests rely on (e.g. a test expecting an exception to reach the client) | Med | Each wiring task runs its app's whole suite. Fix or adjust in the same task, never left red. |
-| In Development (the test default) the developer exception page and the handler both log, so one exception gives two alerts | Low | Tests assert "at least one alert from this app" plus the handler's category; the throttle covers real use. |
-| One incident gives several alerts (EF Core + handler log separately) | Low | Accepted in the spec (criterion 2 compares counts, not "exactly one"). |
-| Background-service tests are flaky (async channel, real timers) | Med | The throttle is tested as a plain class with a fake clock; sender tests await a `TaskCompletionSource` in the stub handler with a timeout, never `Task.Delay`. |
-| Dockerfile restore misses the library's csproj, so container builds break | Med | Each wiring task (L5–L7) edits its Dockerfile, and checks `docker build` if this machine can (see next row). |
-| Norton's TLS scanning breaks `dotnet restore` in `docker build` on this machine | Med | Container checks run when Norton's scanning is paused, or in CI; noted per task instead of silently skipped. |
-| The library pins `net10.0` while the apps upgrade independently | Low | Accepted for V1; multi-target it when the first app moves on. |
+| A file passes through four size limits (proxy, Server Action, HealthPortal, WebAPI); one too small cuts it off, and the proxy does so **silently** | High | Upload is built before everything else. B5 sends a 9 MB file through the real apps and compares bytes. |
+| An endpoint forgets the owner check | High | `MyBills` plus the cross-user theory test covering every `{id}` route. |
+| The migration deletes rows | Med | Only the four seeded ids, by id. Any other bill has no owner, so the migration stops with an error instead of deleting it. Tested on a database that has the seeds. |
+| The storage SDK uses a newer API version than Azurite knows | Med | B2 meets it first. Fallback: Azurite's documented `--skipApiVersionCheck`. |
+| Storage down: the SDK retries, so the user waits long for the `500` | Med | B3 measures it and sets retry and timeout options if it takes over about 10 s. |
+| Port 10000 is in the range Windows hands out on this machine, so it may be taken now and then | Low | Clear error from Docker; retry. Free today. |
+| Next.js streams `/bills/[id]`, so a missing bill may show the 404 page with status `200` | Low | The page is what the spec asks for; WebAPI and HealthPortal answer a real `404`. |
+| Norton blocks `docker build` here | Med | As before: Compose checks run when you pause its scanning, or in CI. |
 
 ## Open Questions
 

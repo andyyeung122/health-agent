@@ -1,6 +1,6 @@
-# Tasks: logging
+# Tasks: bills
 
-Source: [spec/SPEC-logging.md](../spec/SPEC-logging.md) · Plan: [tasks/plan.md](plan.md)
+Source: [spec/SPEC-bills.md](../spec/SPEC-bills.md) · Plan: [tasks/plan.md](plan.md)
 
 Done means: acceptance criteria met, the task's tests written first and passing, all existing
 tests still pass (every `dotnet test --solution`, `npm test --prefix web`), and the work is
@@ -8,174 +8,211 @@ committed. Nothing is pushed without asking.
 
 ---
 
-## Phase 1: The library
+## Phase 1: My own bills, and uploads (backend)
 
-### - [x] L1: CA2254 as a build error
+### - [ ] B1: Owners, line-item table, migration
 
-**Description:** Root `.editorconfig` with `[*.cs]` `dotnet_diagnostic.CA2254.severity = error`. Prove it bites,
-then remove the probe.
-
-**Acceptance criteria:**
-- [x] A temporary `logger.LogWarning($"x {y}")` in WebAPI fails `dotnet build` with CA2254; removed again.
-- [x] All three solutions build and test green.
-
-**Verification:** `dotnet build` each `.slnx`; `dotnet test --solution` each
-
-**Files:** `.editorconfig` · **Scope:** XS
-
----
-
-### - [x] L2: `AlertLogger` + `Alert` payload + bounded queue
-
-**Description:** New `Tools/LoggingService/` (`LoggingService.slnx`, `Directory.Build.props` → net10.0,
-`LoggingService/` with `FrameworkReference Microsoft.AspNetCore.App`, `LoggingService.UnitTests/` xUnit v3).
-`AlertLoggerProvider`/`AlertLogger`: `Error`+ only, skips `LoggingService*` categories, never calls the
-formatter, and writes an `Alert` (only the spec's "Sent" fields) to a bounded `Channel<Alert>` (100,
-`DropWrite`), counting drops. `Alert.Create` builds the exception summary: type + stack trace for each
-inner/aggregate exception, cut to 16 KB; the template is cut to 1,000 chars. `AlertsExtensions.AddAlerts()`
-registers the provider and channel only when `Alerts:EmailApiBaseUrl` is set (else one `Information` log).
+**Description:** `Bill` gains `OwnerId`, `FileName`, `FileType`; new `BillLineItem`. Remove the `HasData` seeds. Migration
+`AddBillOwnersAndLineItems` (delete the seeds, then add the columns; strip EF's placeholder defaults). `GET /bills` reads through `MyBills`.
+Tests that relied on the seeds insert their own bills through one fixture helper. `stack-smoke.sh` expects `[]` for a new user until B11.
 
 **Acceptance criteria:**
-- [x] Unit: `Information`/`Warning` → nothing queued; `Error`/`Critical` → one alert each; own-category logs → none.
-- [x] Unit: a log with `{Email}` = `pat@example.com` and that address in the exception's (and inner exception's) message and `Data`
-      → the alert serialized to JSON has the template and the types, and no `pat@example.com` anywhere.
-- [x] Unit: chains list every type with its stack trace; oversized stack and template are cut to their limits.
-- [x] Unit: 200 `LogError` calls with no reader return at once; 100 queued, 100 counted as dropped.
+- [ ] Integration: a new user gets `[]`; users A and B each see only their own bills, newest service date first, JSON unchanged.
+- [ ] Integration: a database at `AddMfa` with the 4 seeds migrates to zero bills; one with an extra ownerless bill fails and keeps it.
+- [ ] Integration: Postgres rejects a bill without an owner, an unknown `file_type`, and a line item with amount 0; deleting a user deletes their bills and line items.
 
-**Verification:** `dotnet test --solution Tools/LoggingService/LoggingService.slnx`
+**Verification:** `dotnet test --solution ApplicationServer/WebAPI/WebAPI.slnx`
 
-**Files:** `Tools/LoggingService/*` (slnx, props, csproj, `AlertLoggerProvider.cs`, `AlertLogger.cs`, `Alert.cs`, `AlertsExtensions.cs`, `AlertsOptions.cs`, UnitTests) · **Scope:** M
+**Files:** `Models/Bill.cs`, `Models/BillLineItem.cs`, `Data/AppDbContext.cs`, migration, `Controllers/BillsController.cs`, `PostgresFixture.cs`, `BillsEndpointTests.cs`, `BillConstraintTests.cs`, `scripts/stack-smoke.sh` · **Scope:** M
 
 ---
 
-### - [x] L3: `AlertSender`: throttle, post, failures
+### - [ ] B2: File store and file type
 
-**Description:** `AlertThrottle` (plain class, `TimeProvider`): key = app + category + template + top exception
-type; one per key per `Alerts:CooldownMinutes` (15), at most `Alerts:MaxPerHour` (10) per process; tracks
-suppressed counts per key, and cap/queue drops for the next alert of any key. `AlertSender` (`BackgroundService`)
-reads the channel, asks the throttle, and posts `POST emails/alert` through the named client (5 s timeout). Any
-failure → one `Warning` from the library's own category; never throws.
+**Description:** `BillFileType.Detect(first bytes)` → PDF, JPEG, PNG or null. `IBillFileStore` with the Azure Blob implementation
+(`Azure.Storage.Blobs`), private container `bill-files`. `BillFiles:ConnectionString` required at startup: `UseDevelopmentStorage=true` in
+Development. `compose.yaml`: `storage` service (Azurite, blob only, named volume, `127.0.0.1:10000`) and the setting on `api`. The test fixture starts Azurite.
 
 **Acceptance criteria:**
-- [x] Unit (`AlertThrottle`, fake clock): same key within 15 min → second suppressed; after 15 min → sent with `suppressed: 1`; different keys → both sent; the 11th in an hour → suppressed and reported on the next send after the hour.
-- [x] Unit (`AlertSender`, stub handler): one alert → one post with the spec's JSON field names; EmailAPI `500` or a timeout → `Warning`, no exception, and no new alert.
-- [x] Unit: `Alerts:EmailApiBaseUrl` unset → no hosted service, no posts.
+- [ ] Unit: each type is recognised; empty, truncated and text content are not.
+- [ ] Integration (Azurite): save → open returns the same bytes; delete → gone; reading the blob's address without credentials is refused.
+- [ ] No connection string → the app refuses to start with a clear error; `docker compose config` publishes 10000 on 127.0.0.1 only.
 
-**Verification:** `dotnet test --solution Tools/LoggingService/LoggingService.slnx`
+**Verification:** `dotnet test --solution ApplicationServer/WebAPI/WebAPI.slnx`; `docker compose up -d storage`
 
-**Files:** `AlertThrottle.cs`, `AlertSender.cs`, `AlertsExtensions.cs`, UnitTests · **Scope:** S
+**Files:** `BillFileType.cs`, `BillFileStore.cs`, `Program.cs`, `appsettings.Development.json`, csproj ×2, `PostgresFixture.cs`, `compose.yaml`, tests · **Scope:** M
 
 ---
 
-## Phase 2: EmailAPI endpoint
+### - [ ] B3: WebAPI upload, detail, download
 
-### - [x] L4: `POST /emails/alert`, `AlertEmail`, `Alerts:To`
-
-**Description:** `AlertRecipientsOptions` (`Alerts:To`, each a plain address, at least one, `ValidateOnStart`).
-`EmailsController.Alert(AlertRequest)` validates the spec's field rules and sends one `AlertEmail` per
-recipient. The request type has no recipient field. `Templates/AlertEmail.cs` builds the spec's subject and body.
-Development config: `Alerts:To: ["alerts@health-agent.local"]`; the test factories set it too.
+**Description:** `POST /bills`, `GET /bills/{id}`, `GET /bills/{id}/file` per the spec's contract and validation table. The file is stored first; if the insert fails, it is deleted.
 
 **Acceptance criteria:**
-- [x] Unit (Moq `IEmailSender`): valid → `204`, one send per configured address, subject `[Health Agent alert] WebAPI Error in Production: <type>`
-      (category when no exception); a `to` field in the JSON is ignored; CR/LF, over-long, bad charset or bad level → `400` and no send; sender throws → `502`.
-- [x] No `Alerts:To` → the app refuses to start (clear error).
-- [x] Integration (Mailpit): `POST /emails/alert` → one message to the configured address with the alert subject.
+- [ ] Integration: upload → list → detail → download is byte-identical, with `attachment; filename="bill-{id}.pdf"` and `nosniff`; exactly 10 MB passes, one byte more → `413`.
+- [ ] Integration: every field rule → `400` naming the field; text renamed `.pdf` with a PDF content type → `400`; in both cases nothing is stored.
+- [ ] Integration: another user's bill → `404` on detail and file (start of the cross-user theory); insert fails → stored file deleted; storage down → generic `500`, with the wait measured.
 
-**Verification:** `dotnet test --solution ApplicationServer/EmailAPI/EmailAPI.slnx`
+**Verification:** `dotnet test --solution ApplicationServer/WebAPI/WebAPI.slnx`
 
-**Files:** `Controllers/EmailsController.cs`, `Templates/AlertEmail.cs`, `AlertRecipientsOptions.cs`, `Program.cs`, `appsettings.Development.json`, tests; also `compose.yaml` (`Alerts__To__0` on `email`: without it EmailAPI no longer starts) · **Scope:** M
-
----
-
-## Checkpoint A: library and endpoint
-- [x] All four solutions green; curl `POST localhost:5300/emails/alert` → email in Mailpit
-- [x] Review with you
+**Files:** `Controllers/BillsController.cs`, `BillsEndpointTests.cs`, `BillUploadTests.cs` (new) · **Scope:** M
 
 ---
 
-## Phase 3: Plug into the apps
+### - [ ] B4: HealthPortal pass-through
 
-### - [x] L5: WebAPI: `AddAlerts`, exception handler, Dockerfile
-
-**Description:** `ProjectReference` to the library; `builder.AddAlerts()`, `AddProblemDetails()`,
-`app.UseExceptionHandler()` (before auth). `appsettings.Development.json`: `Alerts:EmailApiBaseUrl` =
-`http://localhost:5300`. Test factories blank it. One new integration test uses a dead database (a real failure, instead of a test-only throwing endpoint) and swaps
-the alert client's handler for a stub. The Dockerfile copies the library's props and csproj before restore, and its source before publish.
+**Description:** `ApiClient.ForwardAsync` and the actions for `POST /api/bills`, `GET /api/bills/{id}`, `GET /api/bills/{id}/file`. Bodies are streamed, not parsed.
 
 **Acceptance criteria:**
-- [x] Integration: the throwing endpoint → `500` ProblemDetails without the exception message; the stub gets an alert from `WebAPI` with the handler's category.
-- [x] All existing WebAPI tests pass, and none post to `localhost:5300`.
-- [x] `docker build -f ApplicationServer/WebAPI/Dockerfile .` succeeds (or noted as blocked by Norton, for you or CI). *(blocked by Norton; the build stage's COPY/restore/publish steps replayed on the host for all three apps)*
+- [ ] Integration (stub WebAPI): body and `Content-Type` (with its boundary) arrive unchanged with the Bearer token; `201`/`400`/`404`/`413` and their bodies come back unchanged.
+- [ ] Integration: the download keeps `Content-Type`, `Content-Disposition` and `nosniff`.
+- [ ] Integration: no cookie → `401`; upload without the CSRF token → `403` and WebAPI is not called; WebAPI unreachable → `502`.
 
-**Verification:** `dotnet test --solution ApplicationServer/WebAPI/WebAPI.slnx`; dev loop: stop Postgres, call `/bills` → alert in Mailpit
+**Verification:** `dotnet test --solution WebServer/HealthPortal/HealthPortal.slnx`
 
-**Files:** `WebAPI.csproj`, `Program.cs`, `appsettings.Development.json`, `Dockerfile`, `IntegrationTests/AlertTests.cs` (+ factory tweak) · **Scope:** S
-
----
-
-### - [x] L6: HealthPortal: `AddAlerts`, exception handler, Dockerfile
-
-**Description:** Same as L5 for HealthPortal (its `HealthPortal.IntegrationTests` factory, its Dockerfile).
-
-**Acceptance criteria:**
-- [x] Integration: a throwing endpoint → `500` ProblemDetails without the exception message; one alert from `HealthPortal` reaches the stub.
-- [x] All existing HealthPortal tests pass; `docker build` as in L5.
-
-**Verification:** `dotnet test --solution WebServer/HealthPortal/HealthPortal.slnx`; dev loop: stop WebAPI, load `/` → alert in Mailpit
-
-**Files:** `HealthPortal.csproj`, `Program.cs`, `appsettings.Development.json`, `Dockerfile`, `IntegrationTests/AlertTests.cs` · **Scope:** S
+**Files:** `ApiClient.cs`, `Controllers/BillsController.cs`, `IntegrationTests/BillsTests.cs` (new) · **Scope:** S
 
 ---
 
-### - [x] L7: EmailAPI: `AddAlerts`, exception handler, Dockerfile
-
-**Description:** Same for EmailAPI. Its base URL points at itself (`http://localhost:5300` in Development).
-
-**Acceptance criteria:**
-- [x] Integration (Mailpit): a throwing endpoint → `500`, and an alert from `EmailAPI` lands in Mailpit, sent through its own endpoint.
-- [x] Mailpit stopped: a failed welcome email gives at most one alert attempt per cooldown (logs show one `Warning`, no loop).
-- [x] All existing EmailAPI tests pass; `docker build` as in L5.
-
-**Verification:** `dotnet test --solution ApplicationServer/EmailAPI/EmailAPI.slnx`
-
-**Files:** `EmailAPI.csproj`, `Program.cs`, `appsettings.Development.json`, `Dockerfile`, tests · **Scope:** S
-
----
-
-## Checkpoint B: alerts in the dev loop
-- [x] Spec criteria 1–4 in the dev loop (stop the db / WebAPI / EmailAPI terminal instead of a container)
+## Checkpoint A: upload through the BFF
+- [ ] All suites green; curl through HealthPortal uploads a PDF and downloads the same bytes
 - [ ] Review with you
 
 ---
 
-## Phase 4: Containers, CI, docs
+## Phase 2: Upload in the browser
 
-### - [ ] L8: Compose env + CI
+### - [ ] B5: Upload form, empty state, limits
 
-**Description:** `compose.yaml`: `Alerts__EmailApiBaseUrl: http://email:8080` on `api`, `portal`, `email`;
-(`Alerts__To__0` on `email` landed with L4.) CI: the `dotnet` job tests `Tools/LoggingService/LoggingService.slnx`.
-The `stack` job, after the existing smoke test: stop `db`, run `scripts/stack-alert.sh` in the curl container (it registers, which needs no token), and
-poll Mailpit's API until an alert from WebAPI to `alerts@health-agent.local` shows (time-limited).
+**Description:** `/bills/new` with `UploadBillForm` and the `uploadBill` action (relays the multipart form with the CSRF token, then redirects to the bill).
+Size limits in `next.config.ts` (`11mb`, both). `redirectFor` and the proxy matcher cover `/bills/*`. Account menu on `/bills/*`. Dashboard: upload link and empty state.
 
 **Acceptance criteria:**
-- [x] `docker compose config` shows the new env; nothing new is published.
-- [x] `actionlint` clean.
-- [ ] The stack job's alert check passes (locally if Norton allows, otherwise in CI on a tag you confirm). *(open: `scripts/stack-alert.sh` passes in the curl container against Production-mode apps on the host, not yet against the Compose stack)*
+- [ ] Vitest: every field has a label; a server error shows in `role="alert"` and typed values stay; a file over 10 MB is refused before sending; the empty state links to `/bills/new`; `redirectFor("/bills/new")` without a session → `/sign-in`.
+- [ ] Browser: a 9 MB file goes through all four apps and is stored byte for byte.
+- [ ] Browser: a renamed `.txt` and an 11 MB file each show a clear message on the form.
 
-**Files:** `compose.yaml`, `.github/workflows/ci.yml`, `scripts/stack-smoke.sh` (or a new `scripts/stack-alert.sh`) · **Scope:** S
+**Verification:** `npm test --prefix web`; `npm run build --prefix web`; dev loop in the browser
 
----
-
-### - [x] L9: Docs; mark logging implemented
-
-**Description:** `SPEC-foundation.md` Commands gain the library's build/test lines; `SPEC-delivery.md`'s layout and
-CI job lists include `Tools/LoggingService/`. Mark `SPEC-logging.md` implemented, naming anything still unverified.
-
-**Files:** `spec/SPEC-foundation.md`, `spec/SPEC-delivery.md`, `spec/SPEC-logging.md` · **Scope:** XS
+**Files:** `app/bills/new/page.tsx`, `app/actions/bills.ts`, `components/UploadBillForm.tsx`, `components/BillTable.tsx`, `app/page.tsx`, `next.config.ts`, `proxy.ts`, `lib/redirects.ts`, `@account/bills/[...path]/page.tsx`, tests · **Scope:** M
 
 ---
 
-## Checkpoint C: logging complete
-- [ ] Spec criteria 1–7 in Compose; CI green on a tag (push and tag confirmed with you)
+### - [ ] B6: Bill page and download
+
+**Description:** `/bills/[id]`: facts, progress, savings, download link; `notFound()` for a `404`. `/bills/[id]/file` route handler streams the file with its headers. Dashboard rows link to the bill.
+`Progress` is reused from `BillTable`.
+
+**Acceptance criteria:**
+- [ ] Vitest: provider names link to `/bills/{id}`.
+- [ ] Browser: upload → the bill's page → download gives the original bytes; reload keeps the header's account menu.
+- [ ] Browser: a second user, and a made-up id, get the 404 page for both addresses; signed out → `/sign-in`.
+
+**Verification:** `npm test --prefix web`; `npm run build --prefix web`; dev loop in the browser
+
+**Files:** `app/bills/[id]/page.tsx`, `app/bills/[id]/file/route.ts`, `components/BillTable.tsx`, `lib/bff.ts`, `lib/types.ts`, tests · **Scope:** M
+
+---
+
+## Checkpoint B: first complete flow
+- [ ] Spec criteria 1–4 and 7 in the dev loop, in a real browser with two users
+- [ ] Review with you
+
+---
+
+## Phase 3: Line items and status
+
+### - [ ] B7: Line items: WebAPI + HealthPortal
+
+**Description:** `POST` and `DELETE` line-item endpoints in both apps; adding locks the bill's row. Bill detail returns the items in the order they were added.
+
+**Acceptance criteria:**
+- [ ] Integration: add → in detail → remove; each field rule → `400`; past `uploaded` → `409`; the 101st → `400`, including two adds at once at 99.
+- [ ] Integration: both routes join the cross-user theory (`404`, nothing changed); an item id from another of my bills → `404`.
+- [ ] HealthPortal: both routes forward, and need the cookie and the CSRF token.
+
+**Verification:** `dotnet test --solution` for WebAPI and HealthPortal
+
+**Files:** both `BillsController.cs`, `LineItemTests.cs` (new), HealthPortal `BillsTests.cs` · **Scope:** M
+
+---
+
+### - [ ] B8: Line items: web
+
+**Description:** `LineItems` on the bill page: table with total, add form and a remove button per row while `uploaded`; actions `addLineItem`, `removeLineItem`.
+
+**Acceptance criteria:**
+- [ ] Vitest: rows and total in USD (added in cents, so 0.10 + 0.20 is 0.30); remove buttons name their item; no controls once past `uploaded`; errors in `role="alert"`.
+- [ ] Browser: add two, remove one, and the total follows.
+
+**Verification:** `npm test --prefix web`; dev loop in the browser
+
+**Files:** `components/LineItems.tsx`, `app/actions/bills.ts`, `app/bills/[id]/page.tsx`, test · **Scope:** S
+
+---
+
+### - [ ] B9: Status: WebAPI + HealthPortal
+
+**Description:** `PATCH /bills/{id}/status` behind `Bills:DemoControls` (on in Development and Compose), as one conditional update; `demoControls` in bill detail; the HealthPortal route.
+
+**Acceptance criteria:**
+- [ ] Integration: `uploaded → reviewing → negotiating → resolved` with savings; skipping, going back and changing a resolved bill → `409`; the spec's `savedAmount` rules → `400`.
+- [ ] Integration: two simultaneous updates → one `204`, one `409`; setting off or missing → `404`, nothing changed; joins the cross-user theory.
+- [ ] HealthPortal: forwards, and needs the cookie and the CSRF token.
+
+**Verification:** `dotnet test --solution` for WebAPI and HealthPortal
+
+**Files:** both `BillsController.cs`, `appsettings.Development.json`, `compose.yaml`, `BillStatusTests.cs` (new), HealthPortal `BillsTests.cs` · **Scope:** M
+
+---
+
+### - [ ] B10: Status: web
+
+**Description:** `StatusControls` on the bill page, labelled as a demo control: one button for the next step, with a savings field where the rules allow it; action `advanceStatus`.
+
+**Acceptance criteria:**
+- [ ] Vitest: the right next step per status; savings required for `resolved`; nothing rendered when resolved or when `demoControls` is false.
+- [ ] Browser: a bill goes to `resolved` and the dashboard shows its savings; with the setting off, no controls.
+
+**Verification:** `npm test --prefix web`; dev loop in the browser
+
+**Files:** `components/StatusControls.tsx`, `app/actions/bills.ts`, `app/bills/[id]/page.tsx`, test · **Scope:** S
+
+---
+
+## Checkpoint C: full lifecycle
+- [ ] Spec criteria 5 and 6 in the dev loop
+- [ ] Review with you
+
+---
+
+## Phase 4: Stack, accessibility, docs
+
+### - [ ] B11: Stack smoke test
+
+**Description:** `stack-smoke.sh` uploads a tiny PDF, finds it in `/bills`, downloads it and compares.
+
+**Acceptance criteria:**
+- [ ] Passes in the curl container against Production-mode apps on the host; fails if the download differs.
+- [ ] Passes on the Compose stack (locally if Norton allows, otherwise in CI on a tag you confirm).
+
+**Files:** `scripts/stack-smoke.sh` · **Scope:** XS
+
+---
+
+### - [ ] B12: Accessibility, all criteria, docs
+
+**Description:** axe and keyboard-only checks on `/`, `/bills/new`, `/bills/[id]`. Run every success criterion. Update `SPEC-foundation.md` and
+`SPEC-identity.md` (seeded bills, commands), `SPEC-delivery.md` (storage service) and the cloud delta note; mark `SPEC-bills.md` implemented, naming anything unverified.
+
+**Acceptance criteria:**
+- [ ] axe reports no violations on the three pages, with and without content; upload, line items and status work by keyboard.
+- [ ] Every spec criterion is ticked or listed as unverified.
+
+**Files:** `spec/*.md`, fixes the checks turn up · **Scope:** S
+
+---
+
+## Checkpoint D: bills complete
+- [ ] Spec criteria 1–9; CI green on a tag (push and tag confirmed with you)
 - [ ] Review with you
