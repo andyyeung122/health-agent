@@ -49,7 +49,7 @@ B7–B8 and B9–B10 don't depend on each other.
 - [x] B4: HealthPortal pass-through
 
 ### Checkpoint A: upload through the BFF
-- [ ] All suites green; curl through HealthPortal uploads a PDF and downloads the same bytes
+- [x] All suites green; curl through HealthPortal uploads a PDF and downloads the same bytes
 - [ ] Review with you
 
 ### Phase 2: Upload in the browser

@@ -75,7 +75,7 @@ Development. `compose.yaml`: `storage` service (Azurite, blob only, named volume
 ---
 
 ## Checkpoint A: upload through the BFF
-- [ ] All suites green; curl through HealthPortal uploads a PDF and downloads the same bytes
+- [x] All suites green; curl through HealthPortal uploads a PDF and downloads the same bytes
 - [ ] Review with you
 
 ---
