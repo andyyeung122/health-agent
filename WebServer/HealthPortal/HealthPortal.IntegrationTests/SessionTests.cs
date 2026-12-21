@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using LoggingService;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -20,6 +21,7 @@ public class SessionTests : IDisposable
 
     public SessionTests() => _app = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b
         .UseSetting("Api:BaseUrl", "http://webapi.test")
+        .UseSetting("Alerts:EmailApiBaseUrl", "") // off: Development config points at localhost:5300
         .ConfigureTestServices(s =>
         {
             s.AddHttpClient<IApiClient, ApiClient>().ConfigurePrimaryHttpMessageHandler(() => _webApi);
@@ -28,9 +30,9 @@ public class SessionTests : IDisposable
 
     public void Dispose() => _app.Dispose();
 
-    private async Task<HttpClient> SignedInClient()
+    private async Task<HttpClient> SignedInClient(WebApplicationFactory<Program>? app = null)
     {
-        var client = _app.CreateClient();
+        var client = (app ?? _app).CreateClient();
         var response = await client.PostAsJsonAsync("/api/auth/sign-in", new { email = "a@example.com", password = "correct horse battery" }, Ct);
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         return client;
@@ -215,6 +217,38 @@ public class SessionTests : IDisposable
         Assert.NotEqual(await CsrfToken(await SignedInClient()), await CsrfToken(await SignedInClient()));
     }
 
+    [Fact]
+    public async Task WebApiDown_ReturnsAGeneric500_AndRaisesAnAlert()
+    {
+        var emailApi = new StubEmailApi();
+        using var app = _app.WithWebHostBuilder(b => b
+            .UseSetting("Alerts:EmailApiBaseUrl", "http://email.test")
+            .ConfigureTestServices(s => s.AddHttpClient(AlertsExtensions.HttpClientName)
+                .ConfigurePrimaryHttpMessageHandler(() => emailApi)));
+        var client = await SignedInClient(app);
+        _webApi.Down = true;
+
+        var response = await client.GetAsync("/api/me", Ct); // the per-request session check can't reach WebAPI
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        Assert.DoesNotContain(StubWebApi.DownMessage, await response.Content.ReadAsStringAsync(Ct));
+        var body = await emailApi.FirstAlert.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+        Assert.Equal("HealthPortal", JsonDocument.Parse(body).RootElement.GetProperty("app").GetString());
+        Assert.DoesNotContain(StubWebApi.DownMessage, body);
+    }
+
+    private sealed class StubEmailApi : HttpMessageHandler
+    {
+        public TaskCompletionSource<string> FirstAlert { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            FirstAlert.TrySetResult(await request.Content!.ReadAsStringAsync(ct));
+            return new HttpResponseMessage(HttpStatusCode.NoContent);
+        }
+    }
+
     private sealed class Clock : TimeProvider
     {
         private DateTimeOffset _now = DateTimeOffset.UtcNow;
@@ -228,6 +262,8 @@ public class SessionTests : IDisposable
         public const string RightCode = "AB3D5FGH";
         public const string DeviceSecret = "stub-device-secret";
         public static readonly Guid ChallengeId = Guid.NewGuid();
+        public const string DownMessage = "connection refused (webapi.test:80)";
+        public bool Down { get; set; }
         public bool RequireMfa { get; set; } // like WebAPI for an untrusted browser
         public TimeSpan Lifetime { get; set; } = TimeSpan.FromHours(1);
         public Func<DateTimeOffset> Now { get; set; } = () => DateTimeOffset.UtcNow;
@@ -238,6 +274,7 @@ public class SessionTests : IDisposable
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
+            if (Down) throw new HttpRequestException(DownMessage);
             var auth = request.Headers.Authorization?.ToString();
             var json = request.Content is null ? default : JsonDocument.Parse(await request.Content.ReadAsStringAsync(ct)).RootElement;
             var signedIn = new { status = "ok", accessToken = AccessToken, expiresAt = Now() + Lifetime };

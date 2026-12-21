@@ -7,9 +7,12 @@ WORKDIR /src
 COPY global.json Directory.Build.props ./
 COPY WebServer/HealthPortal/Directory.Build.props WebServer/HealthPortal/
 COPY WebServer/HealthPortal/HealthPortal/HealthPortal.csproj WebServer/HealthPortal/HealthPortal/
+COPY Tools/LoggingService/Directory.Build.props Tools/LoggingService/
+COPY Tools/LoggingService/LoggingService/LoggingService.csproj Tools/LoggingService/LoggingService/
 # Restore in its own layer: it reruns only when the .csproj changes.
 RUN dotnet restore WebServer/HealthPortal/HealthPortal/HealthPortal.csproj
 COPY WebServer/HealthPortal/HealthPortal/ WebServer/HealthPortal/HealthPortal/
+COPY Tools/LoggingService/LoggingService/ Tools/LoggingService/LoggingService/
 RUN dotnet publish WebServer/HealthPortal/HealthPortal/HealthPortal.csproj -c Release --no-restore -o /app
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime

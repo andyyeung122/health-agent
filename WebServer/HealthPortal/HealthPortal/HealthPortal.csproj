@@ -1,3 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Tools\LoggingService\LoggingService\LoggingService.csproj" />
+  </ItemGroup>
 </Project>

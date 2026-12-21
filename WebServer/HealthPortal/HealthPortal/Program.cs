@@ -1,11 +1,14 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using HealthPortal;
+using LoggingService;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.AddAlerts(); // emails Error/Critical logs through EmailAPI
+builder.Services.AddProblemDetails();
 
 // Fail at startup, not on the first request, if the API address is missing.
 var apiBaseUrl = builder.Configuration["Api:BaseUrl"]
@@ -50,6 +53,7 @@ builder.Services.AddHttpClient<IApiClient, ApiClient>(c => c.BaseAddress = new U
 
 var app = builder.Build();
 
+app.UseExceptionHandler(); // logs unhandled exceptions (which raises the alert); the caller gets a generic 500
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
