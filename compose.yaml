@@ -37,9 +37,21 @@ services:
       Jwt__SigningKey: ${JWT_SIGNING_KEY:-local-compose-only-signing-key-not-a-secret}
       EmailApi__BaseUrl: http://email:8080
       Alerts__EmailApiBaseUrl: http://email:8080 # Error/Critical logs become alert emails (logging)
+      # Azurite's well-known development account; its key is public, in Microsoft's docs (not a secret).
+      BillFiles__ConnectionString: DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://storage:10000/devstoreaccount1;
     depends_on:
       migrate: { condition: service_completed_successfully }
       email: { condition: service_started }
+      storage: { condition: service_started }
+
+  # Uploaded bill files: Azurite, Microsoft's blob storage emulator. Published on 127.0.0.1 only, for the
+  # native dev loop (`docker compose up -d db storage`); the browser never talks to it.
+  storage:
+    image: mcr.microsoft.com/azure-storage/azurite:3.38.0
+    command: azurite-blob --blobHost 0.0.0.0 --location /data --disableTelemetry
+    ports: ["127.0.0.1:10000:10000"]
+    volumes:
+      - bill-files:/data
 
   # Catches every email locally: inbox at http://localhost:8025. SMTP (1025) stays on the Compose network.
   mail:
@@ -85,3 +97,4 @@ services:
 volumes:
   health-db-data:
   portal-keys:
+  bill-files:

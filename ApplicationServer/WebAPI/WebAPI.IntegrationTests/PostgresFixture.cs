@@ -8,6 +8,7 @@ using Moq;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using Testcontainers.Azurite;
 using Testcontainers.PostgreSql;
 using WebAPI.Data;
 using WebAPI.Models;
@@ -16,14 +17,19 @@ using WebAPI.Models;
 
 namespace WebAPI.IntegrationTests;
 
-// One real Postgres container for the whole test run. The API under test points at it and is migrated once.
+// One real Postgres and one Azurite (blob storage) for the whole test run. The API under test points at
+// both, and the database is migrated once.
 public sealed class PostgresFixture : WebApplicationFactory<Program>, IAsyncLifetime
 {
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:18").Build();
+    private readonly AzuriteContainer _azurite = new AzuriteBuilder("mcr.microsoft.com/azure-storage/azurite:3.38.0")
+        .WithInMemoryPersistence().Build();
+
+    public string BlobEndpoint => _azurite.GetBlobEndpoint();
 
     public async ValueTask InitializeAsync()
     {
-        await _postgres.StartAsync();
+        await Task.WhenAll(_postgres.StartAsync(), _azurite.StartAsync());
         using var scope = Services.CreateScope();
         await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
     }
@@ -36,6 +42,7 @@ public sealed class PostgresFixture : WebApplicationFactory<Program>, IAsyncLife
     protected override void ConfigureWebHost(IWebHostBuilder builder) => builder
         .UseSetting("ConnectionStrings:Default", _postgres.GetConnectionString())
         .UseSetting("Jwt:SigningKey", SigningKey)
+        .UseSetting("BillFiles:ConnectionString", _azurite.GetConnectionString())
         .UseSetting("EmailApi:BaseUrl", "http://emailapi.invalid") // never called: IEmailClient is replaced below
         .UseSetting("Alerts:EmailApiBaseUrl", "") // off: Development config points at localhost:5300
         .ConfigureTestServices(services => services.AddSingleton(Email.Object));
@@ -120,5 +127,6 @@ public sealed class PostgresFixture : WebApplicationFactory<Program>, IAsyncLife
     {
         await base.DisposeAsync();
         await _postgres.DisposeAsync();
+        await _azurite.DisposeAsync();
     }
 }

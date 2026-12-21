@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using System.Text.Json;
+using Azure.Storage.Blobs;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using LoggingService;
@@ -88,6 +89,11 @@ builder.Services.AddHttpClient<IEmailClient, EmailClient>(c =>
     c.BaseAddress = new Uri(emailApiBaseUrl);
     c.Timeout = TimeSpan.FromSeconds(5); // sign-up waits at most this long for the welcome email
 });
+// Uploaded bill files (Azurite locally, Azure Blob Storage in `cloud`). Required, like EmailApi:BaseUrl.
+var billFiles = builder.Configuration["BillFiles:ConnectionString"];
+if (string.IsNullOrEmpty(billFiles))
+    throw new InvalidOperationException("BillFiles:ConnectionString is not configured (locally: UseDevelopmentStorage=true with Azurite running).");
+builder.Services.AddSingleton<IBillFileStore>(new BlobBillFileStore(new BlobContainerClient(billFiles, BlobBillFileStore.ContainerName)));
 builder.Services.AddOpenApi(o => o.AddDocumentTransformer((document, _, _) =>
 {
     // Lets client tools send "Authorization: Bearer <jwt>" from /auth/token.

@@ -27,16 +27,16 @@ Tests that relied on the seeds insert their own bills through one fixture helper
 
 ---
 
-### - [ ] B2: File store and file type
+### - [x] B2: File store and file type
 
 **Description:** `BillFileType.Detect(first bytes)` → PDF, JPEG, PNG or null. `IBillFileStore` with the Azure Blob implementation
 (`Azure.Storage.Blobs`), private container `bill-files`. `BillFiles:ConnectionString` required at startup: `UseDevelopmentStorage=true` in
 Development. `compose.yaml`: `storage` service (Azurite, blob only, named volume, `127.0.0.1:10000`) and the setting on `api`. The test fixture starts Azurite.
 
 **Acceptance criteria:**
-- [ ] Unit: each type is recognised; empty, truncated and text content are not.
-- [ ] Integration (Azurite): save → open returns the same bytes; delete → gone; reading the blob's address without credentials is refused.
-- [ ] No connection string → the app refuses to start with a clear error; `docker compose config` publishes 10000 on 127.0.0.1 only.
+- [x] Unit: each type is recognised; empty, truncated and text content are not.
+- [x] Integration (Azurite): save → open returns the same bytes; delete → gone; reading the blob's address without credentials is refused.
+- [x] No connection string → the app refuses to start with a clear error; `docker compose config` publishes 10000 on 127.0.0.1 only.
 
 **Verification:** `dotnet test --solution ApplicationServer/WebAPI/WebAPI.slnx`; `docker compose up -d storage`
 

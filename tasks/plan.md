@@ -44,7 +44,7 @@ B7–B8 and B9–B10 don't depend on each other.
 
 ### Phase 1: My own bills, and uploads (backend)
 - [x] B1: Owners, line-item table, migration
-- [ ] B2: File store and file type
+- [x] B2: File store and file type
 - [ ] B3: WebAPI upload, detail, download
 - [ ] B4: HealthPortal pass-through
 
