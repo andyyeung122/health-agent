@@ -44,14 +44,14 @@ Development. `compose.yaml`: `storage` service (Azurite, blob only, named volume
 
 ---
 
-### - [ ] B3: WebAPI upload, detail, download
+### - [x] B3: WebAPI upload, detail, download
 
 **Description:** `POST /bills`, `GET /bills/{id}`, `GET /bills/{id}/file` per the spec's contract and validation table. The file is stored first; if the insert fails, it is deleted.
 
 **Acceptance criteria:**
-- [ ] Integration: upload → list → detail → download is byte-identical, with `attachment; filename="bill-{id}.pdf"` and `nosniff`; exactly 10 MB passes, one byte more → `413`.
-- [ ] Integration: every field rule → `400` naming the field; text renamed `.pdf` with a PDF content type → `400`; in both cases nothing is stored.
-- [ ] Integration: another user's bill → `404` on detail and file (start of the cross-user theory); insert fails → stored file deleted; storage down → generic `500`, with the wait measured.
+- [x] Integration: upload → list → detail → download is byte-identical, with `attachment; filename="bill-{id}.pdf"` and `nosniff`; exactly 10 MB passes, one byte more → `413`.
+- [x] Integration: every field rule → `400` naming the field; text renamed `.pdf` with a PDF content type → `400`; in both cases nothing is stored.
+- [x] Integration: another user's bill → `404` on detail and file (start of the cross-user theory); insert fails → stored file deleted; storage down → generic `500`, with the wait measured. *(39.6 s with the SDK's default retries; now 2 retries with short pauses, asserted under 10 s)*
 
 **Verification:** `dotnet test --solution ApplicationServer/WebAPI/WebAPI.slnx`
 

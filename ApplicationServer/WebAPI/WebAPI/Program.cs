@@ -93,7 +93,12 @@ builder.Services.AddHttpClient<IEmailClient, EmailClient>(c =>
 var billFiles = builder.Configuration["BillFiles:ConnectionString"];
 if (string.IsNullOrEmpty(billFiles))
     throw new InvalidOperationException("BillFiles:ConnectionString is not configured (locally: UseDevelopmentStorage=true with Azurite running).");
-builder.Services.AddSingleton<IBillFileStore>(new BlobBillFileStore(new BlobContainerClient(billFiles, BlobBillFileStore.ContainerName)));
+// A user is waiting: give up after about 2 s of retries, not the SDK's default of 5 retries (~25 s).
+var blobOptions = new BlobClientOptions
+{
+    Retry = { MaxRetries = 2, Delay = TimeSpan.FromSeconds(0.5), MaxDelay = TimeSpan.FromSeconds(2), NetworkTimeout = TimeSpan.FromSeconds(30) },
+};
+builder.Services.AddSingleton<IBillFileStore>(new BlobBillFileStore(new BlobContainerClient(billFiles, BlobBillFileStore.ContainerName, blobOptions)));
 builder.Services.AddOpenApi(o => o.AddDocumentTransformer((document, _, _) =>
 {
     // Lets client tools send "Authorization: Bearer <jwt>" from /auth/token.

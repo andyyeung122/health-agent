@@ -26,6 +26,7 @@ public sealed class PostgresFixture : WebApplicationFactory<Program>, IAsyncLife
         .WithInMemoryPersistence().Build();
 
     public string BlobEndpoint => _azurite.GetBlobEndpoint();
+    public string BillFilesConnectionString => _azurite.GetConnectionString();
 
     public async ValueTask InitializeAsync()
     {
@@ -42,7 +43,7 @@ public sealed class PostgresFixture : WebApplicationFactory<Program>, IAsyncLife
     protected override void ConfigureWebHost(IWebHostBuilder builder) => builder
         .UseSetting("ConnectionStrings:Default", _postgres.GetConnectionString())
         .UseSetting("Jwt:SigningKey", SigningKey)
-        .UseSetting("BillFiles:ConnectionString", _azurite.GetConnectionString())
+        .UseSetting("BillFiles:ConnectionString", BillFilesConnectionString)
         .UseSetting("EmailApi:BaseUrl", "http://emailapi.invalid") // never called: IEmailClient is replaced below
         .UseSetting("Alerts:EmailApiBaseUrl", "") // off: Development config points at localhost:5300
         .ConfigureTestServices(services => services.AddSingleton(Email.Object));
@@ -111,6 +112,14 @@ public sealed class PostgresFixture : WebApplicationFactory<Program>, IAsyncLife
             db.BillLineItems.Add(new BillLineItem { BillId = bill.Id, Description = $"Item {i}", Amount = 10m * i });
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         return bill.Id;
+    }
+
+    public async Task<List<int>> BillsOf(string email)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var owner = await UserId(email);
+        return await db.Bills.Where(b => b.OwnerId == owner).Select(b => b.Id).ToListAsync(TestContext.Current.CancellationToken);
     }
 
     // Registers a fresh user and returns a client that sends its bearer token.
