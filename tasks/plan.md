@@ -46,7 +46,7 @@ B7–B8 and B9–B10 don't depend on each other.
 - [x] B1: Owners, line-item table, migration
 - [x] B2: File store and file type
 - [x] B3: WebAPI upload, detail, download
-- [ ] B4: HealthPortal pass-through
+- [x] B4: HealthPortal pass-through
 
 ### Checkpoint A: upload through the BFF
 - [ ] All suites green; curl through HealthPortal uploads a PDF and downloads the same bytes

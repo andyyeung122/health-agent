@@ -59,14 +59,14 @@ Development. `compose.yaml`: `storage` service (Azurite, blob only, named volume
 
 ---
 
-### - [ ] B4: HealthPortal pass-through
+### - [x] B4: HealthPortal pass-through
 
 **Description:** `ApiClient.ForwardAsync` and the actions for `POST /api/bills`, `GET /api/bills/{id}`, `GET /api/bills/{id}/file`. Bodies are streamed, not parsed.
 
 **Acceptance criteria:**
-- [ ] Integration (stub WebAPI): body and `Content-Type` (with its boundary) arrive unchanged with the Bearer token; `201`/`400`/`404`/`413` and their bodies come back unchanged.
-- [ ] Integration: the download keeps `Content-Type`, `Content-Disposition` and `nosniff`.
-- [ ] Integration: no cookie → `401`; upload without the CSRF token → `403` and WebAPI is not called; WebAPI unreachable → `502`.
+- [x] Integration (stub WebAPI): body and `Content-Type` (with its boundary) arrive unchanged with the Bearer token; `201`/`400`/`404`/`413` and their bodies come back unchanged.
+- [x] Integration: the download keeps `Content-Type`, `Content-Disposition` and `nosniff`.
+- [x] Integration: no cookie → `401`; upload without the CSRF token → `403` and WebAPI is not called; WebAPI unreachable → `502`.
 
 **Verification:** `dotnet test --solution WebServer/HealthPortal/HealthPortal.slnx`
 

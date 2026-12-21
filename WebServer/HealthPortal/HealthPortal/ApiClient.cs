@@ -10,6 +10,10 @@ public interface IApiClient
 {
     Task<IReadOnlyList<BillDto>> GetBillsAsync(CancellationToken ct);
 
+    // Sends a request to WebAPI as it is and returns the answer unread, for the caller to stream back.
+    // Throws HttpRequestException only when WebAPI is unreachable; every status code is returned.
+    Task<HttpResponseMessage> ForwardAsync(HttpMethod method, string path, HttpContent? content, CancellationToken ct);
+
     // null when the account was created; otherwise WebAPI's 400/409 ProblemDetails, to pass through.
     Task<ProblemDetails?> RegisterAsync(string email, string password, CancellationToken ct);
 
@@ -40,6 +44,9 @@ public class ApiClient(HttpClient http) : IApiClient
     // Throws HttpRequestException when the API is unreachable or returns a non-success status.
     public async Task<IReadOnlyList<BillDto>> GetBillsAsync(CancellationToken ct) =>
         await http.GetFromJsonAsync<List<BillDto>>("bills", JsonOptions, ct) ?? [];
+
+    public Task<HttpResponseMessage> ForwardAsync(HttpMethod method, string path, HttpContent? content, CancellationToken ct) =>
+        http.SendAsync(new HttpRequestMessage(method, path) { Content = content }, HttpCompletionOption.ResponseHeadersRead, ct);
 
     public async Task<ProblemDetails?> RegisterAsync(string email, string password, CancellationToken ct)
     {
