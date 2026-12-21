@@ -5,6 +5,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace LoggingService.UnitTests;
 
@@ -68,6 +69,33 @@ public class AlertSenderTests : IAsyncLifetime
         var post = await _emailApi.NextPost();
         Assert.Contains("Second failure.", post.Body); // nothing about the failed send came in between
         Assert.Equal(2, _emailApi.Posts);
+    }
+
+    // Seen live: the app failed to start (port in use), so its services were disposed while an alert was being sent.
+    [Fact]
+    public async Task Services_disposed_during_shutdown_do_not_fail_the_background_service()
+    {
+        var queue = new AlertQueue();
+        var factory = new DisposedDuringShutdown();
+        using var sender = new AlertSender(queue, new AlertThrottle(TimeProvider.System, TimeSpan.FromMinutes(15), 10),
+            factory, NullLogger<AlertSender>.Instance);
+        factory.Stop = () => _ = sender.StopAsync(CancellationToken.None);
+        await sender.StartAsync(TestContext.Current.CancellationToken);
+
+        queue.Write(new Alert("WebAPI", "Production", "host", "Error", "Cat", 0, "Broke", "", null, DateTimeOffset.UnixEpoch));
+
+        await sender.ExecuteTask!.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+    }
+
+    private sealed class DisposedDuringShutdown : IHttpClientFactory
+    {
+        public Action Stop = null!;
+
+        public HttpClient CreateClient(string name)
+        {
+            Stop();
+            throw new ObjectDisposedException("IServiceProvider");
+        }
     }
 
     private sealed class StubEmailApi : HttpMessageHandler

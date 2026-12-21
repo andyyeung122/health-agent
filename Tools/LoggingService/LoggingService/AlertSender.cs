@@ -19,9 +19,9 @@ public sealed class AlertSender(AlertQueue queue, AlertThrottle throttle, IHttpC
                     await Send(admitted, stoppingToken);
             }
         }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        catch (Exception) when (stoppingToken.IsCancellationRequested)
         {
-            // shutting down: queued alerts are dropped (draining is deferred in the spec)
+            // Shutting down, maybe with services already disposed: queued alerts are dropped (draining is deferred in the spec).
         }
     }
 
