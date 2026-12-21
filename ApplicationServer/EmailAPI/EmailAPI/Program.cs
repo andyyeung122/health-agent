@@ -1,7 +1,10 @@
 using EmailAPI;
 using EmailAPI.Controllers;
+using LoggingService;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.AddAlerts(); // emails Error/Critical logs through EmailAPI
+builder.Services.AddProblemDetails();
 
 builder.Services.AddControllers();
 builder.Services.AddHealthChecks();
@@ -17,6 +20,7 @@ builder.Services.AddOptions<AlertRecipientsOptions>().BindConfiguration("Alerts"
 
 var app = builder.Build();
 
+app.UseExceptionHandler(); // logs unhandled exceptions (which raises the alert); the caller gets a generic 500
 app.MapControllers();
 app.MapHealthChecks("/health");
 

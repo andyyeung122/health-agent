@@ -2,4 +2,7 @@
   <ItemGroup>
     <PackageReference Include="MailKit" Version="5.1.0" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Tools\LoggingService\LoggingService\LoggingService.csproj" />
+  </ItemGroup>
 </Project>

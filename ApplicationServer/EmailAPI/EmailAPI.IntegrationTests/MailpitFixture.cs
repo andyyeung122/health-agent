@@ -32,7 +32,8 @@ public sealed class MailpitFixture : WebApplicationFactory<Program>, IAsyncLifet
         .UseSetting("Smtp:Host", _mailpit.Hostname)
         .UseSetting("Smtp:Port", _mailpit.GetMappedPublicPort(SmtpPort).ToString())
         .UseSetting("Smtp:UseTls", "false")
-        .UseSetting("Alerts:To:0", AlertsTo);
+        .UseSetting("Alerts:To:0", AlertsTo)
+        .UseSetting("Alerts:EmailApiBaseUrl", ""); // off: Development config points at localhost:5300
 
     // Messages Mailpit received for one recipient (tests use a unique address each).
     public async Task<List<MailpitMessage>> MessagesTo(string address, CancellationToken ct)
