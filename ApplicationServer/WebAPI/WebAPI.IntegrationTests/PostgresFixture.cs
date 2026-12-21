@@ -35,6 +35,7 @@ public sealed class PostgresFixture : WebApplicationFactory<Program>, IAsyncLife
         .UseSetting("ConnectionStrings:Default", _postgres.GetConnectionString())
         .UseSetting("Jwt:SigningKey", SigningKey)
         .UseSetting("EmailApi:BaseUrl", "http://emailapi.invalid") // never called: IEmailClient is replaced below
+        .UseSetting("Alerts:EmailApiBaseUrl", "") // off: Development config points at localhost:5300
         .ConfigureTestServices(services => services.AddSingleton(Email.Object));
 
     public const string Password = "correct horse battery";

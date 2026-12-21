@@ -7,12 +7,15 @@ using Microsoft.OpenApi;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
+using LoggingService;
 using WebAPI;
 using WebAPI.Auth;
 using WebAPI.Data;
 using WebAPI.Models;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.AddAlerts(); // emails Error/Critical logs through EmailAPI
+builder.Services.AddProblemDetails();
 
 builder.Services.AddControllers().AddJsonOptions(o =>
     o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
@@ -101,6 +104,7 @@ builder.Services.AddOpenApi(o => o.AddDocumentTransformer((document, _, _) =>
 
 var app = builder.Build();
 
+app.UseExceptionHandler(); // logs unhandled exceptions (which raises the alert); the caller gets a generic 500
 if (app.Environment.IsDevelopment())
     app.MapOpenApi(); // /openapi/v1.json; never exposed in Production
 

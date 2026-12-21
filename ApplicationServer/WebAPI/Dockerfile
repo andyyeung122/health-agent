@@ -11,11 +11,14 @@ COPY global.json Directory.Build.props ./
 COPY .config/dotnet-tools.json .config/
 COPY ApplicationServer/WebAPI/Directory.Build.props ApplicationServer/WebAPI/
 COPY ApplicationServer/WebAPI/WebAPI/WebAPI.csproj ApplicationServer/WebAPI/WebAPI/
+COPY Tools/LoggingService/Directory.Build.props Tools/LoggingService/
+COPY Tools/LoggingService/LoggingService/LoggingService.csproj Tools/LoggingService/LoggingService/
 
 # Restore in its own layer: it reruns only when the .csproj changes, not on every code edit.
 RUN dotnet restore ApplicationServer/WebAPI/WebAPI/WebAPI.csproj
 
 COPY ApplicationServer/WebAPI/WebAPI/ ApplicationServer/WebAPI/WebAPI/
+COPY Tools/LoggingService/LoggingService/ Tools/LoggingService/LoggingService/
 RUN dotnet publish ApplicationServer/WebAPI/WebAPI/WebAPI.csproj -c Release --no-restore -o /app
 
 # ---------- bundle: compile the migrations into one executable ----------
