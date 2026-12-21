@@ -22,6 +22,7 @@ jobs:
       - run: dotnet test --solution ApplicationServer/WebAPI/WebAPI.slnx
       - run: dotnet test --solution ApplicationServer/EmailAPI/EmailAPI.slnx
       - run: dotnet test --solution WebServer/HealthPortal/HealthPortal.slnx
+      - run: dotnet test --solution Tools/LoggingService/LoggingService.slnx
 
   web:
     runs-on: ubuntu-latest
@@ -55,6 +56,11 @@ jobs:
         run: >-
           docker run --rm --network health-agent_default -v "$PWD/scripts:/scripts:ro"
           curlimages/curl:8.17.0 sh /scripts/stack-smoke.sh
+      - name: With the database stopped, WebAPI emails an alert
+        run: |
+          docker compose stop db
+          docker run --rm --network health-agent_default -v "$PWD/scripts:/scripts:ro" \
+            curlimages/curl:8.17.0 sh /scripts/stack-alert.sh
       - name: Container logs
         if: failure()
         run: docker compose logs

@@ -36,6 +36,7 @@ services:
       # Local containers only; real environments get the key from Key Vault (cloud).
       Jwt__SigningKey: ${JWT_SIGNING_KEY:-local-compose-only-signing-key-not-a-secret}
       EmailApi__BaseUrl: http://email:8080
+      Alerts__EmailApiBaseUrl: http://email:8080 # Error/Critical logs become alert emails (logging)
     depends_on:
       migrate: { condition: service_completed_successfully }
       email: { condition: service_started }
@@ -53,6 +54,7 @@ services:
       Smtp__Host: mail
       Smtp__Port: 1025
       Smtp__UseTls: false # Mailpit speaks plain SMTP; a real provider (cloud) uses STARTTLS
+      Alerts__EmailApiBaseUrl: http://email:8080 # itself: its own errors take the same path
       Alerts__To__0: alerts@health-agent.local # alert emails (logging); Mailpit catches them
     depends_on: [mail]
 
@@ -60,6 +62,7 @@ services:
     build: { context: ., dockerfile: WebServer/HealthPortal/Dockerfile }
     environment:
       Api__BaseUrl: http://api:8080
+      Alerts__EmailApiBaseUrl: http://email:8080
       ASPNETCORE_ENVIRONMENT: Production
       DataProtection__KeysPath: /keys
     volumes:
