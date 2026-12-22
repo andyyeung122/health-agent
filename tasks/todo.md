@@ -193,7 +193,7 @@ Size limits in `next.config.ts` (`11mb`, both). `redirectFor` and the proxy matc
 **Description:** `stack-smoke.sh` uploads a tiny PDF, finds it in `/bills`, downloads it and compares.
 
 **Acceptance criteria:**
-- [ ] Passes in the curl container against Production-mode apps on the host; fails if the download differs.
+- [x] Passes in the curl container against Production-mode apps on the host; fails if the download differs.
 - [ ] Passes on the Compose stack (locally if Norton allows, otherwise in CI on a tag you confirm).
 
 **Files:** `scripts/stack-smoke.sh` · **Scope:** XS
