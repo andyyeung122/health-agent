@@ -53,7 +53,7 @@ docker compose
 docker compose up --build            # build images, migrate, start everything → http://localhost:3000
 docker compose up --build --wait -d  # same, in the background; returns when everything is healthy
 docker compose down                  # stop; keeps the database volume
-docker compose down -v               # stop and delete the database (next `up` re-seeds it)
+docker compose down -v               # stop and delete the database and stored bill files (next `up` migrates an empty database)
 docker compose logs -f api           # follow one service's logs
 
 # Just the database, for running the apps from Visual Studio / dotnet run / npm run dev
@@ -102,8 +102,11 @@ and `global.json` apply to every .NET build.
 | email | `Smtp__Host`, `Smtp__Port`, `Smtp__UseTls` | `mail`, `1025`, `false` (Mailpit; identity) |
 | api, portal, email | `Alerts__EmailApiBaseUrl` | `http://email:8080` (logging) |
 | email | `Alerts__To__0` | `alerts@health-agent.local`; EmailAPI won't start without a recipient (logging) |
+| api | `BillFiles__ConnectionString` | Azurite's well-known development account, `BlobEndpoint=http://storage:10000/devstoreaccount1` (a public constant, not a secret; bills) |
+| api | `Bills__DemoControls` | `true`: the owner moves their own bill's status. Never on in a real environment (bills) |
 
-Ports published to your machine: **only `3000` (web), `5433` (db, mapped to its internal 5432) and `8025` (Mailpit's inbox, added by identity)**. The api, portal and email services are
+Ports published to your machine: **only `3000` (web), `5433` (db, mapped to its internal 5432), `8025` (Mailpit's inbox, added by identity)
+and `10000` (storage, on 127.0.0.1 only, for the native dev loop; added by bills)**. The api, portal and email services are
 reachable only inside the Compose network, which mirrors the rule that the browser never calls
 them. (`docker compose exec` still gets you in for debugging.)
 
@@ -156,7 +159,7 @@ This module adds no application logic, so it adds no unit tests. Its checks are:
 | What | How |
 |---|---|
 | Existing 18 tests still pass | CI `dotnet` and `web` jobs |
-| The images build and the stack works end to end | CI `stack` job: compose up `--wait`, then curl the dashboard for a seeded provider name |
+| The images build and the stack works end to end | CI `stack` job: compose up `--wait`, then curl the dashboard for a seeded provider name. Since identity and bills: `scripts/stack-smoke.sh` registers, signs in with the emailed code, then uploads, lists and downloads a bill |
 | Migrations run outside the app | The `stack` job starts from an empty volume, so the dashboard only shows bills if the bundle ran |
 | Containers don't run as root | Manual: `docker compose exec api whoami` → `app` |
 

@@ -60,6 +60,14 @@ describe("LineItems", () => {
     expect((screen.getByLabelText("Charge") as HTMLInputElement).value).toBe("Lab work");
   });
 
+  it("moves focus to the heading once an item is removed, since its button is gone", async () => {
+    show();
+
+    fireEvent.submit(screen.getByRole("button", { name: "Remove MRI, left knee" }).closest("form")!);
+
+    await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Line items" })));
+  });
+
   it("sends the bill, the item and the CSRF token when removing", async () => {
     const remove = vi.fn(async (): Promise<LineItemState> => ({}));
     show({ remove, csrfToken: "session-token" });

@@ -1,6 +1,10 @@
 # Spec: cloud — V1
 
 Status: APPROVED 2026-11-30, PARKED (built after `payments`; needs a delta for identity/bills/payments resources first)
+
+Owed to that delta by `bills`: a storage account with a private container (no public blob access, no SAS links), reached through the
+managed identity instead of `BillFiles:ConnectionString`; `Bills:DemoControls` left off; Defender for Storage for uploaded files; and
+criterion 2's "4 seeded bills" becomes "sign up, upload a bill, see it", since nothing is seeded any more.
 Module id: `cloud` (see [capability-map.md](capability-map.md)) · Depends on: `delivery` (implemented); built after `payments`
 
 ## Objective

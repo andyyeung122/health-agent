@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useRef } from "react";
 import { usd } from "@/components/BillTable";
 import type { LineItem } from "@/lib/types";
 
@@ -20,7 +20,13 @@ const input = "mt-1 w-full rounded border border-black/20 px-3 py-2 dark:border-
 
 export function LineItems({ billId, items, editable, csrfToken, add, remove }: Props) {
   const [added, addAction, adding] = useActionState(add, {});
-  const [removed, removeAction, removing] = useActionState(remove, {});
+  const heading = useRef<HTMLHeadingElement>(null);
+  // The pressed Remove button goes away with its row: put focus somewhere near instead of the page body.
+  const [removed, removeAction, removing] = useActionState(async (state: LineItemState, form: FormData) => {
+    const result = await remove(state, form);
+    if (!result.error) heading.current?.focus();
+    return result;
+  }, {});
   const error = added.error ?? removed.error;
   // Whole cents, so the total never shows floating-point noise.
   const total = items.reduce((cents, item) => cents + Math.round(item.amount * 100), 0) / 100;
@@ -33,7 +39,7 @@ export function LineItems({ billId, items, editable, csrfToken, add, remove }: P
 
   return (
     <section aria-labelledby="line-items" className="mt-8 max-w-lg">
-      <h2 id="line-items" className="text-xl font-semibold">Line items</h2>
+      <h2 id="line-items" ref={heading} tabIndex={-1} className="text-xl font-semibold">Line items</h2>
 
       {items.length === 0 ? (
         <p className="mt-2">No line items yet.</p>

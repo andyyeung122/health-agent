@@ -1,6 +1,6 @@
 # Spec: bills — V1
 
-Status: APPROVED 2026-12-21
+Status: IMPLEMENTED 2026-12-22 (criteria 2–8 verified in the dev loop and by tests; criterion 1 in the dev loop only; not yet verified: the Compose stack and CI on a tag, criterion 9)
 Module id: `bills` (see [capability-map.md](capability-map.md)) · Depends on: `identity`, `logging` (both implemented)
 
 ## Objective
@@ -174,6 +174,20 @@ if (bill is null) return NotFound();
 7. The file isn't reachable without signing in, including by asking storage directly for the blob's address without credentials.
 8. The upload form and bill page work with the keyboard alone, and axe reports no violations on `/`, `/bills/new` and `/bills/[id]`.
 9. All tests pass locally and in CI (tag run), including the updated `stack` smoke test.
+
+Verified 2026-12-22, in the native dev loop (Development settings) unless noted:
+
+- [ ] 1. Done in the dev loop (empty state, upload, bill page, `Uploaded · step 1 of 4`). **Not yet on the Compose stack**: Norton's TLS scanning breaks `docker build` on the dev machine.
+- [x] 2. A 2 MB PDF, a 9 MB PDF and a 9 MB PNG came back byte-identical. The smoke script also compares bytes, against Production-mode apps.
+- [x] 3. Renamed `.txt`: WebAPI's message on the form, fields kept, nothing stored. 11 MB: refused in the browser with no request sent.
+- [x] 4. Second user: the 404 page for both addresses; WebAPI `404` on all five per-bill routes (integration theory), and the list shows only your own.
+- [x] 5. Add two, remove one, total right; controls gone from `reviewing` on (browser and tests).
+- [x] 6. On: `uploaded` → `resolved` with savings on the dashboard. Off (`Bills__DemoControls=false`): no panel, and the BFF route gives `404` with a valid session and CSRF token.
+- [x] 7. Signed out: page and file route redirect to sign-in. Anonymous blob `GET` refused (test against Azurite; the Compose `storage` container answered `403`).
+- [x] 8. Keyboard only: upload (the file dialog opens on Enter), add and remove line items, every status step. After Remove or a status move, focus goes
+  to the "Line items" heading or the bill's progress rather than the page body. axe-core 4.14.1 (all default rules): no violations on `/` (empty and with a bill),
+  `/bills/new` (blank and with an error), `/bills/[id]` (no items, items, each status, a refused move, resolved) and the 404 page, light and dark.
+- [ ] 9. Local: all suites pass. **CI on a tag not yet run** (needs a push and tag).
 
 ## Changes to delivery
 

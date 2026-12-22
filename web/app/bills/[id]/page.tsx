@@ -39,7 +39,7 @@ async function BillDetails({ params }: { params: PageProps<"/bills/[id]">["param
         <dt className="font-medium">Saved</dt>
         <dd className="tabular-nums">{bill.savedAmount === null ? "Nothing yet" : usd.format(bill.savedAmount)}</dd>
         <dt className="font-medium">Progress</dt>
-        <dd><Progress status={bill.status} /></dd>
+        <dd id="bill-progress" tabIndex={-1}><Progress status={bill.status} /></dd>
       </dl>
 
       {/* A plain link: the route answers with an attachment, so the browser downloads it. */}

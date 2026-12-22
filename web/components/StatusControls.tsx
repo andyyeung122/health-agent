@@ -18,7 +18,12 @@ const input = "mt-1 w-full rounded border border-black/20 px-3 py-2 dark:border-
 
 // Spec decision 1: stands in for an advocate's console. The page shows it only when WebAPI says it's on.
 export function StatusControls({ billId, status, csrfToken, action }: Props) {
-  const [state, formAction, pending] = useActionState(action, {});
+  // The pressed button changes or goes away: move focus to the bill's progress (on the page), which also reads out the new status.
+  const [state, formAction, pending] = useActionState(async (previous: StatusState, form: FormData) => {
+    const result = await action(previous, form);
+    if (!result.error) document.getElementById("bill-progress")?.focus();
+    return result;
+  }, {});
   const next = NEXT[status];
   if (!next) return null; // resolved: nothing more to do
 

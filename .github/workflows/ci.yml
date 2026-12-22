@@ -52,7 +52,7 @@ jobs:
         run: |
           curl -fsS -o /dev/null http://localhost:3000/sign-in
           curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' http://localhost:3000/ | grep -qE '^307 .*/sign-in$'
-      - name: Register, MFA code from Mailpit, bills with the token, welcome email
+      - name: Register, MFA code from Mailpit, upload and download a bill, welcome email
         run: >-
           docker run --rm --network health-agent_default -v "$PWD/scripts:/scripts:ro"
           curlimages/curl:8.17.0 sh /scripts/stack-smoke.sh

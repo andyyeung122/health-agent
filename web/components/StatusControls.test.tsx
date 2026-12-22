@@ -41,6 +41,25 @@ describe("StatusControls", () => {
     expect([form.get("status"), form.get("billId"), form.get("csrfToken"), form.get("savedAmount")]).toEqual(["resolved", "7", "session-token", "612.50"]);
   });
 
+  it("moves focus to the bill's progress once the move succeeds, so the new status is read out", async () => {
+    render(<><dd id="bill-progress" tabIndex={-1}>Uploaded</dd><StatusControls billId={7} status="uploaded" csrfToken="t" action={noop} /></>);
+
+    fireEvent.submit(screen.getByRole("button").closest("form")!);
+
+    await vi.waitFor(() => expect(document.activeElement?.id).toBe("bill-progress"));
+  });
+
+  it("keeps focus where it is when the move fails", async () => {
+    const action = async (): Promise<StatusState> => ({ error: "No." });
+    render(<><dd id="bill-progress" tabIndex={-1}>Uploaded</dd><StatusControls billId={7} status="uploaded" csrfToken="t" action={action} /></>);
+    screen.getByRole("button").focus();
+
+    fireEvent.submit(screen.getByRole("button").closest("form")!);
+
+    await screen.findByRole("alert");
+    expect(document.activeElement).toBe(screen.getByRole("button"));
+  });
+
   it("shows an error as an alert and keeps the savings typed", async () => {
     const action = async (): Promise<StatusState> => ({ error: "Savings must be in dollars and cents, from $0 up to the billed amount.", savedAmount: "5000" });
     show("negotiating", action);

@@ -200,14 +200,14 @@ Size limits in `next.config.ts` (`11mb`, both). `redirectFor` and the proxy matc
 
 ---
 
-### - [ ] B12: Accessibility, all criteria, docs
+### - [x] B12: Accessibility, all criteria, docs
 
 **Description:** axe and keyboard-only checks on `/`, `/bills/new`, `/bills/[id]`. Run every success criterion. Update `SPEC-foundation.md` and
 `SPEC-identity.md` (seeded bills, commands), `SPEC-delivery.md` (storage service) and the cloud delta note; mark `SPEC-bills.md` implemented, naming anything unverified.
 
 **Acceptance criteria:**
-- [ ] axe reports no violations on the three pages, with and without content; upload, line items and status work by keyboard.
-- [ ] Every spec criterion is ticked or listed as unverified.
+- [x] axe reports no violations on the three pages, with and without content; upload, line items and status work by keyboard.
+- [x] Every spec criterion is ticked or listed as unverified.
 
 **Files:** `spec/*.md`, fixes the checks turn up · **Scope:** S
 

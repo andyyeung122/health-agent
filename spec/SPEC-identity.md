@@ -23,6 +23,7 @@ User stories:
 - As a new user, I get a welcome email after signing up (locally it lands in Mailpit's web inbox).
 
 Bills don't get owners yet: every signed-in user sees the 4 seeded bills until `bills`.
+(Since `bills`: the seed rows are gone and each user sees only their own bills, so a new account sees the empty state.)
 
 ## Flow
 
@@ -143,7 +144,7 @@ dotnet user-secrets set "Jwt:SigningKey" "<random-64-chars>" --project Applicati
 dotnet ef migrations add AddIdentity --project ApplicationServer/WebAPI/WebAPI --output-dir Data/Migrations
 dotnet ef database update --project ApplicationServer/WebAPI/WebAPI
 
-# dev: now four terminals (plus `docker compose up -d db mail`)
+# dev: now four terminals (plus `docker compose up -d db mail storage`; storage since `bills`)
 dotnet run --project ApplicationServer/EmailAPI/EmailAPI   # http://localhost:5300
 dotnet run --project ApplicationServer/WebAPI/WebAPI       # http://localhost:5200
 dotnet run --project WebServer/HealthPortal/HealthPortal   # http://localhost:5100
@@ -252,7 +253,7 @@ await HttpContext.SignInAsync(new ClaimsPrincipal(identity), props);
 ## Success Criteria
 
 1. In the browser (Compose stack): sign up with a new email + 12-character password → enter the code from the email (Mailpit) → land on
-   `/` signed in; the header shows the email and the 4 bills show.
+   `/` signed in; the header shows the email and the 4 bills show. (Since `bills`: the empty state, until you upload one.)
 2. Sign out → the header email disappears; opening `/` redirects to `/sign-in`; `/about` still works.
 3. A wrong password shows "Email or password is incorrect."; after 5 wrong attempts the right
    password is refused for 5 minutes (same message).

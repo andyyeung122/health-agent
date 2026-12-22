@@ -26,6 +26,7 @@ Two pages:
 
    In this module the bills are **seeded demo data with no owner**. Uploading bills, owning
    them per user, and changing status come with the `identity` and `bills` modules.
+   (Since `bills`, nothing is seeded: its migration deletes the 4 rows, and each user sees only the bills they uploaded.)
 2. **`/about`** (static, built once). The four "How it works" steps: Upload → Savings discovery →
    Negotiation → Payment. It is hard-coded content in the page, with no database read.
 
@@ -52,7 +53,7 @@ static-vs-dynamic rendering difference in Next.js.
 ```bash
 # one-time setup (updated by `delivery`: Compose db on host port 5433, local dotnet-ef manifest;
 # by `identity`: JWT signing key, Mailpit)
-docker compose up -d db
+docker compose up -d db storage   # storage (Azurite) since `bills`; add `mail` for identity's emails
 dotnet tool restore
 dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5433;Database=health_agent;Username=postgres;Password=postgres" --project ApplicationServer/WebAPI/WebAPI
 dotnet user-secrets set "Jwt:SigningKey" "$(openssl rand -base64 48)" --project ApplicationServer/WebAPI/WebAPI  # 32+ bytes, this machine only
@@ -144,6 +145,8 @@ Table `bills`:
 | `created_at` | `timestamptz NOT NULL DEFAULT now()` | |
 
 Seeded through `HasData` in the initial migration: 4 fictional bills, one in each status.
+(Removed by `bills`, which also adds `owner_id`, `file_name`, `file_type` and `bill_line_items`: see [SPEC-bills.md](SPEC-bills.md#data-model).
+Success criteria 3 and 4 below were verified against the seed rows; today they hold for an uploaded bill.)
 Money is `decimal` in C# and `numeric` in Postgres, never `float`/`double`.
 
 ## API Contracts

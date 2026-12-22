@@ -72,7 +72,7 @@ B7–B8 and B9–B10 don't depend on each other.
 
 ### Phase 4: Stack, accessibility, docs
 - [ ] B11: Stack smoke test
-- [ ] B12: Accessibility, all criteria, docs
+- [x] B12: Accessibility, all criteria, docs
 
 ### Checkpoint D: bills complete
 - [ ] Spec criteria 1–9; CI green on a tag (push and tag confirmed with you)
