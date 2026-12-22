@@ -221,22 +221,27 @@ public class BillUploadTests(PostgresFixture fixture)
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), $"took {watch.Elapsed.TotalSeconds:F1} s");
     }
 
+    // Every route with a bill id: each new endpoint gets a row here.
     [Theory]
-    [InlineData("GET", "/bills/{id}")]
-    [InlineData("GET", "/bills/{id}/file")]
-    public async Task AnotherUsersBill_Is404_AndUnchanged(string method, string path)
+    [InlineData("GET", "/bills/{id}", null)]
+    [InlineData("GET", "/bills/{id}/file", null)]
+    [InlineData("POST", "/bills/{id}/line-items", """{"description":"MRI","amount":10}""")]
+    [InlineData("DELETE", "/bills/{id}/line-items/{item}", null)]
+    public async Task AnotherUsersBill_Is404_AndUnchanged(string method, string path, string? json)
     {
         var (owner, _, _) = await fixture.CreateSignedInClient();
         var (stranger, _, _) = await fixture.CreateSignedInClient();
         var id = await CreatedId(await Upload(owner, Pdf()));
+        var item = await CreatedId(await owner.PostAsJsonAsync($"/bills/{id}/line-items", new { description = "Scan", amount = 5 }, Ct));
         var before = await owner.GetStringAsync($"/bills/{id}", Ct);
-        var url = path.Replace("{id}", id.ToString());
+        HttpRequestMessage Request(string bill) => new(new HttpMethod(method), path.Replace("{id}", bill).Replace("{item}", item.ToString()))
+        {
+            Content = json is null ? null : new StringContent(json, System.Text.Encoding.UTF8, "application/json"),
+        };
 
-        var response = await stranger.SendAsync(new HttpRequestMessage(new HttpMethod(method), url), Ct);
-
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await stranger.SendAsync(new HttpRequestMessage(new HttpMethod(method), path.Replace("{id}", "999999")), Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.SendAsync(Request(id.ToString()), Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.SendAsync(Request("999999"), Ct)).StatusCode);
         Assert.Equal(before, await owner.GetStringAsync($"/bills/{id}", Ct));
-        Assert.Equal(HttpStatusCode.OK, (await owner.SendAsync(new HttpRequestMessage(new HttpMethod(method), url), Ct)).StatusCode);
+        Assert.True((await owner.SendAsync(Request(id.ToString()), Ct)).IsSuccessStatusCode); // the same request works for the owner
     }
 }

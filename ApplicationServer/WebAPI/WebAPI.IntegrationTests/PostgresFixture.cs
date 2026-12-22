@@ -90,7 +90,8 @@ public sealed class PostgresFixture : WebApplicationFactory<Program>, IAsyncLife
     }
 
     // A fictional bill owned by this user, straight into the database. Returns its id.
-    public async Task<int> AddBill(string ownerEmail, DateOnly serviceDate, decimal? savedAmount = null, int lineItems = 0)
+    public async Task<int> AddBill(string ownerEmail, DateOnly serviceDate, decimal? savedAmount = null, int lineItems = 0,
+        BillStatus status = BillStatus.Uploaded)
     {
         using var scope = Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -102,7 +103,7 @@ public sealed class PostgresFixture : WebApplicationFactory<Program>, IAsyncLife
             ServiceDate = serviceDate,
             BilledAmount = 1840.00m,
             SavedAmount = savedAmount,
-            Status = BillStatus.Uploaded,
+            Status = status,
             FileName = Guid.NewGuid().ToString(),
             FileType = "application/pdf",
         };

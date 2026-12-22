@@ -122,14 +122,14 @@ Size limits in `next.config.ts` (`11mb`, both). `redirectFor` and the proxy matc
 
 ## Phase 3: Line items and status
 
-### - [ ] B7: Line items: WebAPI + HealthPortal
+### - [x] B7: Line items: WebAPI + HealthPortal
 
 **Description:** `POST` and `DELETE` line-item endpoints in both apps; adding locks the bill's row. Bill detail returns the items in the order they were added.
 
 **Acceptance criteria:**
-- [ ] Integration: add → in detail → remove; each field rule → `400`; past `uploaded` → `409`; the 101st → `400`, including two adds at once at 99.
-- [ ] Integration: both routes join the cross-user theory (`404`, nothing changed); an item id from another of my bills → `404`.
-- [ ] HealthPortal: both routes forward, and need the cookie and the CSRF token.
+- [x] Integration: add → in detail → remove; each field rule → `400`; past `uploaded` → `409`; the 101st → `400`, including two adds at once at 99.
+- [x] Integration: both routes join the cross-user theory (`404`, nothing changed); an item id from another of my bills → `404`.
+- [x] HealthPortal: both routes forward, and need the cookie and the CSRF token.
 
 **Verification:** `dotnet test --solution` for WebAPI and HealthPortal
 

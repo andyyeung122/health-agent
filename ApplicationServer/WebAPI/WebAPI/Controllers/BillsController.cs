@@ -15,6 +15,7 @@ public class BillsController(AppDbContext db, IBillFileStore files, TimeProvider
 {
     public const long MaxFileBytes = 10 * 1024 * 1024;
     private const decimal MaxAmount = 99_999_999.99m; // numeric(10,2)
+    private const int MaxLineItems = 100;
 
     private Guid UserId => Guid.Parse(User.FindFirstValue("sub")!);
 
@@ -30,11 +31,58 @@ public class BillsController(AppDbContext db, IBillFileStore files, TimeProvider
             .ToListAsync(ct);
 
     [HttpGet("{id:int}")]
-    public async Task<ActionResult<BillDto>> Get(int id, CancellationToken ct) =>
+    public async Task<ActionResult<BillDetailDto>> Get(int id, CancellationToken ct) =>
         await MyBills.Where(b => b.Id == id)
-            .Select(b => new BillDto(b.Id, b.ProviderName, b.Description, b.ServiceDate,
-                                     b.BilledAmount, b.SavedAmount, b.Status))
+            .Select(b => new BillDetailDto(b.Id, b.ProviderName, b.Description, b.ServiceDate,
+                                           b.BilledAmount, b.SavedAmount, b.Status,
+                                           db.BillLineItems.Where(i => i.BillId == b.Id).OrderBy(i => i.Id)
+                                               .Select(i => new LineItemDto(i.Id, i.Description, i.Amount)).ToList()))
             .SingleOrDefaultAsync(ct) is { } bill ? bill : NotFound();
+
+    // Line items can change only while the bill is `uploaded`.
+    [HttpPost("{id:int}/line-items")]
+    public async Task<IActionResult> AddLineItem(int id, NewLineItem item, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        // Locks my bill's row until commit, so the status and the 100-item limit can't change under us.
+        // Plain SQL (EF would wrap a composed query); it filters by owner like MyBills.
+        var status = await db.Database
+            .SqlQuery<string>($"SELECT status AS \"Value\" FROM bills WHERE id = {id} AND owner_id = {UserId} FOR UPDATE")
+            .ToListAsync(ct);
+        if (status is not [var current])
+            return NotFound();
+        if (current != "uploaded")
+            return LineItemsLocked();
+
+        var description = Text(nameof(item.Description).ToLowerInvariant(), item.Description, 500, "Enter what the charge is for");
+        var amount = Amount(nameof(item.Amount).ToLowerInvariant(), item.Amount);
+        if (ModelState.IsValid && await db.BillLineItems.CountAsync(i => i.BillId == id, ct) >= MaxLineItems)
+            ModelState.AddModelError("lineItems", $"A bill can have at most {MaxLineItems} line items.");
+        if (!ModelState.IsValid)
+            return ValidationProblem(ModelState);
+
+        var lineItem = new BillLineItem { BillId = id, Description = description!, Amount = amount!.Value };
+        db.BillLineItems.Add(lineItem);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return Created($"/bills/{id}", new { id = lineItem.Id });
+    }
+
+    [HttpDelete("{id:int}/line-items/{itemId:int}")]
+    public async Task<IActionResult> RemoveLineItem(int id, int itemId, CancellationToken ct)
+    {
+        var deleted = await db.BillLineItems
+            .Where(i => i.Id == itemId && i.BillId == id && MyBills.Any(b => b.Id == id && b.Status == BillStatus.Uploaded))
+            .ExecuteDeleteAsync(ct);
+        if (deleted == 1)
+            return NoContent();
+        // Nothing deleted: say why.
+        var status = await MyBills.Where(b => b.Id == id).Select(b => (BillStatus?)b.Status).SingleOrDefaultAsync(ct);
+        return status is null or BillStatus.Uploaded ? NotFound() : LineItemsLocked();
+    }
+
+    private ObjectResult LineItemsLocked() =>
+        Problem(title: "Line items can only change while the bill is uploaded.", statusCode: StatusCodes.Status409Conflict);
 
     // Fields are read as text and parsed here, so the rules and messages don't depend on the server's culture.
     [HttpPost]
@@ -48,7 +96,8 @@ public class BillsController(AppDbContext db, IBillFileStore files, TimeProvider
         var provider = Text(nameof(providerName), providerName, 200, "Enter the provider's name");
         var what = Text(nameof(description), description, 500, "Enter what the bill is for");
         var date = ServiceDate(serviceDate);
-        var amount = Amount(nameof(billedAmount), billedAmount);
+        var amount = Amount(nameof(billedAmount),
+            decimal.TryParse(billedAmount, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var parsed) ? parsed : null);
         var fileType = file is { Length: > 0 } ? await DetectType(file, ct) : null;
         if (fileType is null)
             ModelState.AddModelError(nameof(file), "Choose a PDF, JPEG or PNG file of up to 10 MB.");
@@ -116,10 +165,9 @@ public class BillsController(AppDbContext db, IBillFileStore files, TimeProvider
         return null;
     }
 
-    private decimal? Amount(string field, string? value)
+    private decimal? Amount(string field, decimal? amount)
     {
-        if (decimal.TryParse(value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var amount)
-            && amount is > 0 and <= MaxAmount && decimal.Round(amount, 2) == amount)
+        if (amount is > 0 and <= MaxAmount && decimal.Round(amount.Value, 2) == amount)
             return amount;
         ModelState.AddModelError(field, "Enter an amount in dollars and cents, such as 1840.00.");
         return null;
@@ -133,6 +181,14 @@ public class BillsController(AppDbContext db, IBillFileStore files, TimeProvider
         return BillFileType.Detect(head.AsSpan(0, read));
     }
 }
+
+public record NewLineItem(string? Description, decimal? Amount);
+
+public record LineItemDto(int Id, string Description, decimal Amount);
+
+public record BillDetailDto(int Id, string ProviderName, string Description, DateOnly ServiceDate,
+                            decimal BilledAmount, decimal? SavedAmount, BillStatus Status,
+                            IReadOnlyList<LineItemDto> LineItems);
 
 public record BillDto(int Id, string ProviderName, string Description, DateOnly ServiceDate,
                       decimal BilledAmount, decimal? SavedAmount, BillStatus Status);

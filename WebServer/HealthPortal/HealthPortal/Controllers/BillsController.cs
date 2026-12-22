@@ -34,6 +34,15 @@ public class BillsController(IApiClient api, ILogger<BillsController> logger) : 
     [HttpGet("{id:int}/file")]
     public Task<IActionResult> Download(int id, CancellationToken ct) => Forward(HttpMethod.Get, $"bills/{id}/file", ct);
 
+    [HttpPost("{id:int}/line-items")]
+    [RequestSizeLimit(64 * 1024)] // a description and an amount
+    public Task<IActionResult> AddLineItem(int id, CancellationToken ct) =>
+        Forward(HttpMethod.Post, $"bills/{id}/line-items", ct, withBody: true);
+
+    [HttpDelete("{id:int}/line-items/{itemId:int}")]
+    public Task<IActionResult> RemoveLineItem(int id, int itemId, CancellationToken ct) =>
+        Forward(HttpMethod.Delete, $"bills/{id}/line-items/{itemId}", ct);
+
     // WebAPI's status, body and the headers that matter for JSON and downloads, as they are.
     private async Task<IActionResult> Forward(HttpMethod method, string path, CancellationToken ct, bool withBody = false)
     {

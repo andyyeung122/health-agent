@@ -121,6 +121,8 @@ public class BillsTests : IDisposable
     [InlineData("POST", "/api/bills")]
     [InlineData("GET", "/api/bills/7")]
     [InlineData("GET", "/api/bills/7/file")]
+    [InlineData("POST", "/api/bills/7/line-items")]
+    [InlineData("DELETE", "/api/bills/7/line-items/3")]
     public async Task WithoutACookie_Is401_AndWebApiIsNotCalled(string method, string path)
     {
         WebApiAnswers(HttpStatusCode.OK);
@@ -141,6 +143,39 @@ public class BillsTests : IDisposable
         var (client, _) = await SignedIn();
 
         var response = await client.SendAsync(UploadRequest(csrf, [1, 2, 3]), Ct);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Empty(_forwarded);
+    }
+
+    [Fact]
+    public async Task LineItems_AreForwarded_WithTheirBody()
+    {
+        WebApiAnswers(HttpStatusCode.Created, () => Json("""{"id":3}"""));
+        var (client, csrf) = await SignedIn();
+        var add = new HttpRequestMessage(HttpMethod.Post, "/api/bills/7/line-items") { Content = Json("""{"description":"MRI","amount":10.5}""") };
+        add.Headers.Add("X-CSRF-Token", csrf);
+        var remove = new HttpRequestMessage(HttpMethod.Delete, "/api/bills/7/line-items/3");
+        remove.Headers.Add("X-CSRF-Token", csrf);
+
+        Assert.Equal(HttpStatusCode.Created, (await client.SendAsync(add, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await client.SendAsync(remove, Ct)).StatusCode); // whatever WebAPI answers
+
+        Assert.Equal([(HttpMethod.Post, "/bills/7/line-items"), (HttpMethod.Delete, "/bills/7/line-items/3")], _forwarded.Select(f => (f.Method, f.Path)));
+        Assert.Equal("""{"description":"MRI","amount":10.5}""", Encoding.UTF8.GetString(_forwarded[0].Body));
+        Assert.StartsWith("application/json", _forwarded[0].ContentType);
+        Assert.All(_forwarded, f => Assert.Equal($"Bearer {StubWebApi.AccessToken}", f.Authorization));
+    }
+
+    [Theory]
+    [InlineData("POST", "/api/bills/7/line-items")]
+    [InlineData("DELETE", "/api/bills/7/line-items/3")]
+    public async Task LineItemChanges_WithoutTheCsrfToken_Are403(string method, string path)
+    {
+        WebApiAnswers(HttpStatusCode.NoContent);
+        var (client, _) = await SignedIn();
+
+        var response = await client.SendAsync(new HttpRequestMessage(new HttpMethod(method), path) { Content = Json("{}") }, Ct);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.Empty(_forwarded);
