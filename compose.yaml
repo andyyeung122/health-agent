@@ -38,6 +38,7 @@ services:
       EmailApi__BaseUrl: http://email:8080
       Alerts__EmailApiBaseUrl: http://email:8080 # Error/Critical logs become alert emails (logging)
       # Azurite's well-known development account; its key is public, in Microsoft's docs (not a secret).
+      Bills__DemoControls: "true" # owner moves their own bill's status (spec decision 1); never in a real environment
       BillFiles__ConnectionString: DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://storage:10000/devstoreaccount1;
     depends_on:
       migrate: { condition: service_completed_successfully }

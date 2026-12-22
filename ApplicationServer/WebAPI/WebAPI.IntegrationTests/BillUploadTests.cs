@@ -227,6 +227,7 @@ public class BillUploadTests(PostgresFixture fixture)
     [InlineData("GET", "/bills/{id}/file", null)]
     [InlineData("POST", "/bills/{id}/line-items", """{"description":"MRI","amount":10}""")]
     [InlineData("DELETE", "/bills/{id}/line-items/{item}", null)]
+    [InlineData("PATCH", "/bills/{id}/status", """{"status":"reviewing"}""")]
     public async Task AnotherUsersBill_Is404_AndUnchanged(string method, string path, string? json)
     {
         var (owner, _, _) = await fixture.CreateSignedInClient();

@@ -151,14 +151,14 @@ Size limits in `next.config.ts` (`11mb`, both). `redirectFor` and the proxy matc
 
 ---
 
-### - [ ] B9: Status: WebAPI + HealthPortal
+### - [x] B9: Status: WebAPI + HealthPortal
 
 **Description:** `PATCH /bills/{id}/status` behind `Bills:DemoControls` (on in Development and Compose), as one conditional update; `demoControls` in bill detail; the HealthPortal route.
 
 **Acceptance criteria:**
-- [ ] Integration: `uploaded → reviewing → negotiating → resolved` with savings; skipping, going back and changing a resolved bill → `409`; the spec's `savedAmount` rules → `400`.
-- [ ] Integration: two simultaneous updates → one `204`, one `409`; setting off or missing → `404`, nothing changed; joins the cross-user theory.
-- [ ] HealthPortal: forwards, and needs the cookie and the CSRF token.
+- [x] Integration: `uploaded → reviewing → negotiating → resolved` with savings; skipping, going back and changing a resolved bill → `409`; the spec's `savedAmount` rules → `400`.
+- [x] Integration: two simultaneous updates → one `204`, one `409`; setting off or missing → `404`, nothing changed; joins the cross-user theory.
+- [x] HealthPortal: forwards, and needs the cookie and the CSRF token.
 
 **Verification:** `dotnet test --solution` for WebAPI and HealthPortal
 

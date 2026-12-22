@@ -123,6 +123,7 @@ public class BillsTests : IDisposable
     [InlineData("GET", "/api/bills/7/file")]
     [InlineData("POST", "/api/bills/7/line-items")]
     [InlineData("DELETE", "/api/bills/7/line-items/3")]
+    [InlineData("PATCH", "/api/bills/7/status")]
     public async Task WithoutACookie_Is401_AndWebApiIsNotCalled(string method, string path)
     {
         WebApiAnswers(HttpStatusCode.OK);
@@ -170,6 +171,7 @@ public class BillsTests : IDisposable
     [Theory]
     [InlineData("POST", "/api/bills/7/line-items")]
     [InlineData("DELETE", "/api/bills/7/line-items/3")]
+    [InlineData("PATCH", "/api/bills/7/status")]
     public async Task LineItemChanges_WithoutTheCsrfToken_Are403(string method, string path)
     {
         WebApiAnswers(HttpStatusCode.NoContent);
@@ -179,6 +181,22 @@ public class BillsTests : IDisposable
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.Empty(_forwarded);
+    }
+
+    [Fact]
+    public async Task StatusChange_IsForwarded_WithItsBody()
+    {
+        WebApiAnswers(HttpStatusCode.Conflict, () => Json("""{"title":"A bill moves one step at a time."}""", "application/problem+json"));
+        var (client, csrf) = await SignedIn();
+        var move = new HttpRequestMessage(HttpMethod.Patch, "/api/bills/7/status") { Content = Json("""{"status":"resolved","savedAmount":612.5}""") };
+        move.Headers.Add("X-CSRF-Token", csrf);
+
+        var response = await client.SendAsync(move, Ct);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var forwarded = Assert.Single(_forwarded);
+        Assert.Equal((HttpMethod.Patch, "/bills/7/status"), (forwarded.Method, forwarded.Path));
+        Assert.Equal("""{"status":"resolved","savedAmount":612.5}""", Encoding.UTF8.GetString(forwarded.Body));
     }
 
     [Fact]

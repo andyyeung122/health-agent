@@ -63,7 +63,7 @@ B7–B8 and B9–B10 don't depend on each other.
 ### Phase 3: Line items and status
 - [x] B7: Line items: WebAPI + HealthPortal
 - [x] B8: Line items: web
-- [ ] B9: Status: WebAPI + HealthPortal
+- [x] B9: Status: WebAPI + HealthPortal
 - [ ] B10: Status: web
 
 ### Checkpoint C: full lifecycle

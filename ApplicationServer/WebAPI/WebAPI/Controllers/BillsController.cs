@@ -11,13 +11,16 @@ namespace WebAPI.Controllers;
 [ApiController]
 [Authorize]
 [Route("bills")]
-public class BillsController(AppDbContext db, IBillFileStore files, TimeProvider time) : ControllerBase
+public class BillsController(AppDbContext db, IBillFileStore files, TimeProvider time, IConfiguration config) : ControllerBase
 {
     public const long MaxFileBytes = 10 * 1024 * 1024;
     private const decimal MaxAmount = 99_999_999.99m; // numeric(10,2)
     private const int MaxLineItems = 100;
 
     private Guid UserId => Guid.Parse(User.FindFirstValue("sub")!);
+
+    // Spec decision 1: until an advocate role exists, the owner moves their own bill. Never on in a real environment.
+    private bool DemoControls => bool.TryParse(config["Bills:DemoControls"], out var on) && on;
 
     // Every query starts here: someone else's bill is indistinguishable from a missing one.
     private IQueryable<Bill> MyBills => db.Bills.Where(b => b.OwnerId == UserId);
@@ -36,8 +39,46 @@ public class BillsController(AppDbContext db, IBillFileStore files, TimeProvider
             .Select(b => new BillDetailDto(b.Id, b.ProviderName, b.Description, b.ServiceDate,
                                            b.BilledAmount, b.SavedAmount, b.Status,
                                            db.BillLineItems.Where(i => i.BillId == b.Id).OrderBy(i => i.Id)
-                                               .Select(i => new LineItemDto(i.Id, i.Description, i.Amount)).ToList()))
+                                               .Select(i => new LineItemDto(i.Id, i.Description, i.Amount)).ToList(),
+                                           DemoControls))
             .SingleOrDefaultAsync(ct) is { } bill ? bill : NotFound();
+
+    // One step forward at a time; a resolved bill never changes, because `payments` bases its fee on it.
+    [HttpPatch("{id:int}/status")]
+    public async Task<IActionResult> MoveStatus(int id, StatusChange change, CancellationToken ct)
+    {
+        if (!DemoControls)
+            return NotFound();
+        var bill = await MyBills.Where(b => b.Id == id).Select(b => new { b.Status, b.BilledAmount }).SingleOrDefaultAsync(ct);
+        if (bill is null)
+            return NotFound();
+        if (change.Status is not { } next)
+        {
+            ModelState.AddModelError("status", "Choose the next status.");
+            return ValidationProblem(ModelState);
+        }
+        if (bill.Status == BillStatus.Resolved || next != bill.Status + 1)
+            return NotTheNextStep();
+
+        if (next == BillStatus.Reviewing && change.SavedAmount is not null)
+            ModelState.AddModelError("savedAmount", "Savings can't be recorded while the bill is being reviewed.");
+        else if (next == BillStatus.Resolved && change.SavedAmount is null)
+            ModelState.AddModelError("savedAmount", "Enter the savings to resolve the bill.");
+        else if (change.SavedAmount is { } saved && (saved < 0 || saved > bill.BilledAmount || decimal.Round(saved, 2) != saved))
+            ModelState.AddModelError("savedAmount", "Savings must be in dollars and cents, from $0 up to the billed amount.");
+        if (!ModelState.IsValid)
+            return ValidationProblem(ModelState);
+
+        // Only if nobody moved it since we read it: two clicks at once can't move it two steps.
+        var updated = await MyBills.Where(b => b.Id == id && b.Status == bill.Status)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(b => b.Status, next)
+                .SetProperty(b => b.SavedAmount, b => change.SavedAmount ?? b.SavedAmount), ct);
+        return updated == 1 ? NoContent() : NotTheNextStep();
+    }
+
+    private ObjectResult NotTheNextStep() =>
+        Problem(title: "A bill moves one step at a time, and a resolved bill doesn't change.", statusCode: StatusCodes.Status409Conflict);
 
     // Line items can change only while the bill is `uploaded`.
     [HttpPost("{id:int}/line-items")]
@@ -182,13 +223,15 @@ public class BillsController(AppDbContext db, IBillFileStore files, TimeProvider
     }
 }
 
+public record StatusChange(BillStatus? Status, decimal? SavedAmount);
+
 public record NewLineItem(string? Description, decimal? Amount);
 
 public record LineItemDto(int Id, string Description, decimal Amount);
 
 public record BillDetailDto(int Id, string ProviderName, string Description, DateOnly ServiceDate,
                             decimal BilledAmount, decimal? SavedAmount, BillStatus Status,
-                            IReadOnlyList<LineItemDto> LineItems);
+                            IReadOnlyList<LineItemDto> LineItems, bool DemoControls);
 
 public record BillDto(int Id, string ProviderName, string Description, DateOnly ServiceDate,
                       decimal BilledAmount, decimal? SavedAmount, BillStatus Status);

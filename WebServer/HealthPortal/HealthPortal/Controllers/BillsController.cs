@@ -39,6 +39,11 @@ public class BillsController(IApiClient api, ILogger<BillsController> logger) : 
     public Task<IActionResult> AddLineItem(int id, CancellationToken ct) =>
         Forward(HttpMethod.Post, $"bills/{id}/line-items", ct, withBody: true);
 
+    [HttpPatch("{id:int}/status")]
+    [RequestSizeLimit(64 * 1024)]
+    public Task<IActionResult> MoveStatus(int id, CancellationToken ct) =>
+        Forward(HttpMethod.Patch, $"bills/{id}/status", ct, withBody: true);
+
     [HttpDelete("{id:int}/line-items/{itemId:int}")]
     public Task<IActionResult> RemoveLineItem(int id, int itemId, CancellationToken ct) =>
         Forward(HttpMethod.Delete, $"bills/{id}/line-items/{itemId}", ct);
