@@ -137,13 +137,13 @@ Size limits in `next.config.ts` (`11mb`, both). `redirectFor` and the proxy matc
 
 ---
 
-### - [ ] B8: Line items: web
+### - [x] B8: Line items: web
 
 **Description:** `LineItems` on the bill page: table with total, add form and a remove button per row while `uploaded`; actions `addLineItem`, `removeLineItem`.
 
 **Acceptance criteria:**
-- [ ] Vitest: rows and total in USD (added in cents, so 0.10 + 0.20 is 0.30); remove buttons name their item; no controls once past `uploaded`; errors in `role="alert"`.
-- [ ] Browser: add two, remove one, and the total follows.
+- [x] Vitest: rows and total in USD (added in cents, so 0.10 + 0.20 is 0.30); remove buttons name their item; no controls once past `uploaded`; errors in `role="alert"`.
+- [x] Browser: add two, remove one, and the total follows.
 
 **Verification:** `npm test --prefix web`; dev loop in the browser
 

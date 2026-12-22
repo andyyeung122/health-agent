@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Progress, date, usd } from "@/components/BillTable";
+import { LineItems } from "@/components/LineItems";
+import { addLineItem, removeLineItem } from "@/app/actions/bills";
 import { getBill } from "@/lib/bff";
 import { getCurrentUser } from "@/lib/session";
 
@@ -19,7 +21,7 @@ export default function BillPage({ params }: PageProps<"/bills/[id]">) {
 
 async function BillDetails({ params }: { params: PageProps<"/bills/[id]">["params"] }) {
   const { id } = await params;
-  await getCurrentUser(); // a rejected cookie goes back to sign-in
+  const user = await getCurrentUser(); // a rejected cookie goes back to sign-in
   const bill = await getBill(id);
   if (!bill) notFound(); // missing and someone else's look the same
 
@@ -41,6 +43,9 @@ async function BillDetails({ params }: { params: PageProps<"/bills/[id]">["param
 
       {/* A plain link: the route answers with an attachment, so the browser downloads it. */}
       <a href={`/bills/${bill.id}/file`} className="mt-6 inline-block underline">Download the bill you uploaded</a>
+
+      <LineItems billId={bill.id} items={bill.lineItems} editable={bill.status === "uploaded"} csrfToken={user.csrfToken}
+        add={addLineItem} remove={removeLineItem} />
     </article>
   );
 }

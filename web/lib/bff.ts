@@ -2,7 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { parseSetCookie } from "./setCookie";
-import type { Bill } from "./types";
+import type { Bill, BillDetail } from "./types";
 
 // BFF_URL is runtime config (set by the container), so it's read per request, never at build time.
 function bffUrl(path: string): string {
@@ -28,7 +28,7 @@ export async function relayCookies(res: Response): Promise<void> {
 }
 
 // One of my bills, or null when it doesn't exist or isn't mine (the BFF can't tell those apart either).
-export async function getBill(id: string): Promise<Bill | null> {
+export async function getBill(id: string): Promise<BillDetail | null> {
   if (!/^\d{1,9}$/.test(id)) return null; // never let the URL segment shape the BFF path
   const res = await bffFetch(`/api/bills/${id}`);
   if (res.status === 401) redirect("/session-expired");

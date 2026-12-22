@@ -1,9 +1,11 @@
 "use server";
 
+import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { bffFetch } from "@/lib/bff";
 import { problemMessage } from "@/lib/problem";
 import type { UploadState, UploadValues } from "@/components/UploadBillForm";
+import type { LineItemState } from "@/components/LineItems";
 
 const unavailable = "We couldn't reach the bills service. Please try again in a minute.";
 
@@ -35,4 +37,42 @@ export async function uploadBill(_: UploadState, form: FormData): Promise<Upload
   }
   if (res.status === 401) redirect("/session-expired");
   return { error: await problemMessage(res, unavailable), values };
+}
+
+// Both line-item actions: send to the BFF, then refresh the bill page, or return the error for the form.
+async function changeLineItems(form: FormData, path: string, init: RequestInit, values?: LineItemState["values"]): Promise<LineItemState> {
+  const billId = String(form.get("billId") ?? "");
+  const itemId = String(form.get("itemId") ?? "");
+  if (!/^\d+$/.test(billId) || (path.includes("{item}") && !/^\d+$/.test(itemId))) return { error: "That bill or line item doesn't exist." };
+  const headers = new Headers(init.headers);
+  headers.set("X-CSRF-Token", String(form.get("csrfToken") ?? ""));
+
+  let res: Response;
+  try {
+    res = await bffFetch(path.replace("{bill}", billId).replace("{item}", itemId), { ...init, headers });
+  } catch (error) {
+    console.error("HealthPortal request failed", error); // the error carries the URL, never the form data
+    return { error: unavailable, values };
+  }
+  if (res.status === 401) redirect("/session-expired");
+  if (res.ok) {
+    refresh();
+    return {};
+  }
+  return { error: await problemMessage(res, unavailable), values };
+}
+
+export async function addLineItem(_: LineItemState, form: FormData): Promise<LineItemState> {
+  const values = { description: String(form.get("description") ?? ""), amount: String(form.get("amount") ?? "") };
+  // A number for WebAPI; null (not NaN) when empty, so it answers with its own message.
+  const amount = values.amount.trim() === "" ? null : Number(values.amount);
+  return changeLineItems(form, "/api/bills/{bill}/line-items", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ description: values.description, amount: Number.isFinite(amount) ? amount : null }),
+  }, values);
+}
+
+export async function removeLineItem(_: LineItemState, form: FormData): Promise<LineItemState> {
+  return changeLineItems(form, "/api/bills/{bill}/line-items/{item}", { method: "DELETE" });
 }
