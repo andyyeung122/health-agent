@@ -14,4 +14,4 @@ export type Bill = {
 export type LineItem = { id: number; description: string; amount: number };
 
 // GET /api/bills/{id}: the bill and its line items.
-export type BillDetail = Bill & { lineItems: LineItem[] };
+export type BillDetail = Bill & { lineItems: LineItem[]; demoControls: boolean };

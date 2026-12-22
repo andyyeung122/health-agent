@@ -6,6 +6,7 @@ import { bffFetch } from "@/lib/bff";
 import { problemMessage } from "@/lib/problem";
 import type { UploadState, UploadValues } from "@/components/UploadBillForm";
 import type { LineItemState } from "@/components/LineItems";
+import type { StatusState } from "@/components/StatusControls";
 
 const unavailable = "We couldn't reach the bills service. Please try again in a minute.";
 
@@ -39,8 +40,8 @@ export async function uploadBill(_: UploadState, form: FormData): Promise<Upload
   return { error: await problemMessage(res, unavailable), values };
 }
 
-// Both line-item actions: send to the BFF, then refresh the bill page, or return the error for the form.
-async function changeLineItems(form: FormData, path: string, init: RequestInit, values?: LineItemState["values"]): Promise<LineItemState> {
+// Changes to a bill (line items, status): send to the BFF, then refresh the bill page, or return the error for the form.
+async function changeBill(form: FormData, path: string, init: RequestInit): Promise<{ error?: string }> {
   const billId = String(form.get("billId") ?? "");
   const itemId = String(form.get("itemId") ?? "");
   if (!/^\d+$/.test(billId) || (path.includes("{item}") && !/^\d+$/.test(itemId))) return { error: "That bill or line item doesn't exist." };
@@ -52,27 +53,39 @@ async function changeLineItems(form: FormData, path: string, init: RequestInit, 
     res = await bffFetch(path.replace("{bill}", billId).replace("{item}", itemId), { ...init, headers });
   } catch (error) {
     console.error("HealthPortal request failed", error); // the error carries the URL, never the form data
-    return { error: unavailable, values };
+    return { error: unavailable };
   }
   if (res.status === 401) redirect("/session-expired");
   if (res.ok) {
     refresh();
     return {};
   }
-  return { error: await problemMessage(res, unavailable), values };
+  return { error: await problemMessage(res, unavailable) };
 }
+
+// A number for WebAPI; null (not NaN) when empty or not a number, so it answers with its own message.
+const amountOrNull = (text: string) => (text.trim() === "" || !Number.isFinite(Number(text)) ? null : Number(text));
 
 export async function addLineItem(_: LineItemState, form: FormData): Promise<LineItemState> {
   const values = { description: String(form.get("description") ?? ""), amount: String(form.get("amount") ?? "") };
-  // A number for WebAPI; null (not NaN) when empty, so it answers with its own message.
-  const amount = values.amount.trim() === "" ? null : Number(values.amount);
-  return changeLineItems(form, "/api/bills/{bill}/line-items", {
+  const result = await changeBill(form, "/api/bills/{bill}/line-items", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ description: values.description, amount: Number.isFinite(amount) ? amount : null }),
-  }, values);
+    body: JSON.stringify({ description: values.description, amount: amountOrNull(values.amount) }),
+  });
+  return result.error ? { ...result, values } : result;
 }
 
 export async function removeLineItem(_: LineItemState, form: FormData): Promise<LineItemState> {
-  return changeLineItems(form, "/api/bills/{bill}/line-items/{item}", { method: "DELETE" });
+  return changeBill(form, "/api/bills/{bill}/line-items/{item}", { method: "DELETE" });
+}
+
+export async function advanceStatus(_: StatusState, form: FormData): Promise<StatusState> {
+  const savedAmount = String(form.get("savedAmount") ?? "");
+  const result = await changeBill(form, "/api/bills/{bill}/status", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ status: String(form.get("status") ?? ""), savedAmount: amountOrNull(savedAmount) }),
+  });
+  return result.error ? { ...result, savedAmount } : result;
 }

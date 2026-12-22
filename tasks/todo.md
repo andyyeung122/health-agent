@@ -166,13 +166,13 @@ Size limits in `next.config.ts` (`11mb`, both). `redirectFor` and the proxy matc
 
 ---
 
-### - [ ] B10: Status: web
+### - [x] B10: Status: web
 
 **Description:** `StatusControls` on the bill page, labelled as a demo control: one button for the next step, with a savings field where the rules allow it; action `advanceStatus`.
 
 **Acceptance criteria:**
-- [ ] Vitest: the right next step per status; savings required for `resolved`; nothing rendered when resolved or when `demoControls` is false.
-- [ ] Browser: a bill goes to `resolved` and the dashboard shows its savings; with the setting off, no controls.
+- [x] Vitest: the right next step per status; savings required for `resolved`; nothing rendered when resolved or when `demoControls` is false.
+- [x] Browser: a bill goes to `resolved` and the dashboard shows its savings; with the setting off, no controls.
 
 **Verification:** `npm test --prefix web`; dev loop in the browser
 
@@ -181,7 +181,7 @@ Size limits in `next.config.ts` (`11mb`, both). `redirectFor` and the proxy matc
 ---
 
 ## Checkpoint C: full lifecycle
-- [ ] Spec criteria 5 and 6 in the dev loop
+- [x] Spec criteria 5 and 6 in the dev loop
 - [ ] Review with you
 
 ---

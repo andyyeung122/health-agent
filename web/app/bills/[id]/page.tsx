@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Progress, date, usd } from "@/components/BillTable";
 import { LineItems } from "@/components/LineItems";
-import { addLineItem, removeLineItem } from "@/app/actions/bills";
+import { StatusControls } from "@/components/StatusControls";
+import { addLineItem, advanceStatus, removeLineItem } from "@/app/actions/bills";
 import { getBill } from "@/lib/bff";
 import { getCurrentUser } from "@/lib/session";
 
@@ -46,6 +47,8 @@ async function BillDetails({ params }: { params: PageProps<"/bills/[id]">["param
 
       <LineItems billId={bill.id} items={bill.lineItems} editable={bill.status === "uploaded"} csrfToken={user.csrfToken}
         add={addLineItem} remove={removeLineItem} />
+
+      {bill.demoControls && <StatusControls billId={bill.id} status={bill.status} csrfToken={user.csrfToken} action={advanceStatus} />}
     </article>
   );
 }

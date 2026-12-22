@@ -64,7 +64,7 @@ B7–B8 and B9–B10 don't depend on each other.
 - [x] B7: Line items: WebAPI + HealthPortal
 - [x] B8: Line items: web
 - [x] B9: Status: WebAPI + HealthPortal
-- [ ] B10: Status: web
+- [x] B10: Status: web
 
 ### Checkpoint C: full lifecycle
 - [ ] Spec criteria 5 and 6 in the dev loop
