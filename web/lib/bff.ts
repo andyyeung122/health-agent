@@ -27,6 +27,16 @@ export async function relayCookies(res: Response): Promise<void> {
   }
 }
 
+// One of my bills, or null when it doesn't exist or isn't mine (the BFF can't tell those apart either).
+export async function getBill(id: string): Promise<Bill | null> {
+  if (!/^\d{1,9}$/.test(id)) return null; // never let the URL segment shape the BFF path
+  const res = await bffFetch(`/api/bills/${id}`);
+  if (res.status === 401) redirect("/session-expired");
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`HealthPortal responded ${res.status}`);
+  return res.json();
+}
+
 export async function getBills(): Promise<Bill[]> {
   const res = await bffFetch("/api/bills");
   if (res.status === 401) redirect("/session-expired");

@@ -98,15 +98,15 @@ Size limits in `next.config.ts` (`11mb`, both). `redirectFor` and the proxy matc
 
 ---
 
-### - [ ] B6: Bill page and download
+### - [x] B6: Bill page and download
 
 **Description:** `/bills/[id]`: facts, progress, savings, download link; `notFound()` for a `404`. `/bills/[id]/file` route handler streams the file with its headers. Dashboard rows link to the bill.
 `Progress` is reused from `BillTable`.
 
 **Acceptance criteria:**
-- [ ] Vitest: provider names link to `/bills/{id}`.
-- [ ] Browser: upload → the bill's page → download gives the original bytes; reload keeps the header's account menu.
-- [ ] Browser: a second user, and a made-up id, get the 404 page for both addresses; signed out → `/sign-in`.
+- [x] Vitest: provider names link to `/bills/{id}`.
+- [x] Browser: upload → the bill's page → download gives the original bytes; reload keeps the header's account menu.
+- [x] Browser: a second user, and a made-up id, get the 404 page for both addresses; signed out → `/sign-in`.
 
 **Verification:** `npm test --prefix web`; `npm run build --prefix web`; dev loop in the browser
 
@@ -115,7 +115,7 @@ Size limits in `next.config.ts` (`11mb`, both). `redirectFor` and the proxy matc
 ---
 
 ## Checkpoint B: first complete flow
-- [ ] Spec criteria 1–4 and 7 in the dev loop, in a real browser with two users
+- [x] Spec criteria 1–4 and 7 in the dev loop, in a real browser with two users
 - [ ] Review with you
 
 ---

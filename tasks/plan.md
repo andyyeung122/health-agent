@@ -54,10 +54,10 @@ B7–B8 and B9–B10 don't depend on each other.
 
 ### Phase 2: Upload in the browser
 - [x] B5: Upload form, empty state, limits
-- [ ] B6: Bill page and download
+- [x] B6: Bill page and download
 
 ### Checkpoint B: first complete flow
-- [ ] Spec criteria 1–4 and 7 in the dev loop, in a real browser with two users
+- [x] Spec criteria 1–4 and 7 in the dev loop, in a real browser with two users
 - [ ] Review with you
 
 ### Phase 3: Line items and status

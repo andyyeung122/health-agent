@@ -51,6 +51,13 @@ describe("BillTable", () => {
     expect(screen.getByText(label)).toBeTruthy();
   });
 
+  it("links each provider name to its bill", () => {
+    render(<BillTable bills={[bill({ id: 7 }), bill({ id: 9, providerName: "Summit Urgent Care" })]} />);
+
+    expect(screen.getByRole("link", { name: "Northgate Imaging" }).getAttribute("href")).toBe("/bills/7");
+    expect(screen.getByRole("link", { name: "Summit Urgent Care" }).getAttribute("href")).toBe("/bills/9");
+  });
+
   it("says so when there are no bills", () => {
     render(<BillTable bills={[]} />);
 

@@ -3,11 +3,11 @@ import type { Bill, BillStatus } from "@/lib/types";
 
 const STEPS: BillStatus[] = ["uploaded", "reviewing", "negotiating", "resolved"];
 
-const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+export const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 // serviceDate is a calendar date; format it in UTC so it never shifts a day in US time zones.
-const date = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
+export const date = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
 
-function Progress({ status }: { status: BillStatus }) {
+export function Progress({ status }: { status: BillStatus }) {
   const step = STEPS.indexOf(status) + 1;
   const label = status.charAt(0).toUpperCase() + status.slice(1);
   return (
@@ -46,7 +46,7 @@ export function BillTable({ bills }: { bills: Bill[] }) {
           {bills.map((bill) => (
             <tr key={bill.id} className="border-b border-black/5 align-top dark:border-white/10">
               <td className="py-3 pr-4">
-                <p className="font-medium">{bill.providerName}</p>
+                <Link href={`/bills/${bill.id}`} className="font-medium underline">{bill.providerName}</Link>
                 <p className="text-sm opacity-70">{bill.description}</p>
               </td>
               <td className="py-3 pr-4 whitespace-nowrap">{date.format(new Date(bill.serviceDate))}</td>
