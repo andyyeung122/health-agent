@@ -3,6 +3,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { bffFetch, relayCookies } from "@/lib/bff";
+import { problemMessage as problemOr } from "@/lib/problem";
 import type { AuthState } from "@/components/AuthForm";
 import type { VerifyState } from "@/components/VerifyCodeForm";
 
@@ -30,12 +31,7 @@ async function submitCredentials(path: string, form: FormData): Promise<AuthStat
   return { error: await problemMessage(res) };
 }
 
-// ProblemDetails from the BFF: the validation messages if any, otherwise the title.
-async function problemMessage(res: Response): Promise<string> {
-  const problem = await res.json().catch(() => null);
-  const messages = Object.values<string[]>(problem?.errors ?? {}).flat();
-  return messages.length > 0 ? messages.join(" ") : (problem?.title ?? unavailable);
-}
+const problemMessage = (res: Response) => problemOr(res, unavailable);
 
 export async function signIn(_: AuthState, form: FormData): Promise<AuthState> {
   return submitCredentials("/api/auth/sign-in", form);

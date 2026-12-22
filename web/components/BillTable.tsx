@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Bill, BillStatus } from "@/lib/types";
 
 const STEPS: BillStatus[] = ["uploaded", "reviewing", "negotiating", "resolved"];
@@ -20,7 +21,12 @@ function Progress({ status }: { status: BillStatus }) {
 
 export function BillTable({ bills }: { bills: Bill[] }) {
   if (bills.length === 0) {
-    return <p>No bills yet.</p>;
+    return (
+      <div>
+        <p>No bills yet.</p>
+        <Link href="/bills/new" className="mt-2 inline-block underline">Upload your first bill</Link>
+      </div>
+    );
   }
 
   return (

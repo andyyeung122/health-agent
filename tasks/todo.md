@@ -82,15 +82,15 @@ Development. `compose.yaml`: `storage` service (Azurite, blob only, named volume
 
 ## Phase 2: Upload in the browser
 
-### - [ ] B5: Upload form, empty state, limits
+### - [x] B5: Upload form, empty state, limits
 
 **Description:** `/bills/new` with `UploadBillForm` and the `uploadBill` action (relays the multipart form with the CSRF token, then redirects to the bill).
 Size limits in `next.config.ts` (`11mb`, both). `redirectFor` and the proxy matcher cover `/bills/*`. Account menu on `/bills/*`. Dashboard: upload link and empty state.
 
 **Acceptance criteria:**
-- [ ] Vitest: every field has a label; a server error shows in `role="alert"` and typed values stay; a file over 10 MB is refused before sending; the empty state links to `/bills/new`; `redirectFor("/bills/new")` without a session → `/sign-in`.
-- [ ] Browser: a 9 MB file goes through all four apps and is stored byte for byte.
-- [ ] Browser: a renamed `.txt` and an 11 MB file each show a clear message on the form.
+- [x] Vitest: every field has a label; a server error shows in `role="alert"` and typed values stay; a file over 10 MB is refused before sending; the empty state links to `/bills/new`; `redirectFor("/bills/new")` without a session → `/sign-in`.
+- [x] Browser: a 9 MB file goes through all four apps and is stored byte for byte.
+- [x] Browser: a renamed `.txt` and an 11 MB file each show a clear message on the form.
 
 **Verification:** `npm test --prefix web`; `npm run build --prefix web`; dev loop in the browser
 

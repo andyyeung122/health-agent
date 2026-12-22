@@ -55,6 +55,7 @@ describe("BillTable", () => {
     render(<BillTable bills={[]} />);
 
     expect(screen.getByText("No bills yet.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Upload your first bill" }).getAttribute("href")).toBe("/bills/new");
     expect(screen.queryByRole("table")).toBeNull();
   });
 });

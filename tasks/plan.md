@@ -53,7 +53,7 @@ B7–B8 and B9–B10 don't depend on each other.
 - [ ] Review with you
 
 ### Phase 2: Upload in the browser
-- [ ] B5: Upload form, empty state, limits
+- [x] B5: Upload form, empty state, limits
 - [ ] B6: Bill page and download
 
 ### Checkpoint B: first complete flow
