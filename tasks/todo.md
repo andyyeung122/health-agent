@@ -9,46 +9,46 @@ and the work is committed. Only `web/` changes, so the .NET suites aren't rerun.
 
 ## Phase 1: The look
 
-### - [ ] D1: Tokens, typeface, header, shared styles
+### - [x] D1: Tokens, typeface, header, shared styles
 
 **Description:** The spec's colour tokens (light and dark), the type scale and one focus ring in `globals.css`; the Arial rule goes. Atkinson
 Hyperlegible Next replaces Geist and Geist Mono. Header and account menu restyled. `components/styles.ts` holds the button, input and error styles.
 
 **Acceptance criteria:**
-- [ ] In the browser, body text computes to Atkinson Hyperlegible Next, digits all measure the same width with `tabular-nums`, and nothing is requested from Google.
-- [ ] Header fits 360px without sideways scrolling, with a long email address.
-- [ ] Focus ring visible on links, buttons and inputs, at least 3:1 in both modes.
+- [x] In the browser, body text computes to Atkinson Hyperlegible Next, digits all measure the same width with `tabular-nums`, and nothing is requested from Google.
+- [x] Header fits 360px without sideways scrolling, with a long email address.
+- [x] Focus ring visible on links, buttons and inputs, at least 3:1 in both modes.
 
 **Files:** `app/globals.css`, `app/layout.tsx`, `components/styles.ts`, `components/AccountMenu.tsx` · **Dependencies:** none · **Scope:** S
 
 ---
 
-### - [ ] D2: Dashboard
+### - [x] D2: Dashboard
 
 **Description:** Four-step progress track labelled `Step 2 of 4: Reviewing`; the table restyled, stacked below 640px with explicit roles; savings in green; empty state.
 
 **Acceptance criteria:**
-- [ ] Unit: the four progress labels; the table keeps its roles and headers; the existing empty-state and link tests pass.
-- [ ] Browser: at 360px each bill is a stacked block, nothing scrolls sideways, and the accessibility tree still shows a table.
+- [x] Unit: the four progress labels; the table keeps its roles and headers; the existing empty-state and link tests pass.
+- [x] Browser: at 360px each bill is a stacked block, nothing scrolls sideways, and the accessibility tree still shows a table.
 
 **Files:** `components/BillTable.tsx`, `components/BillTable.test.tsx`, `app/page.tsx` · **Dependencies:** D1 · **Scope:** S
 
 ---
 
-### - [ ] D3: Bill page and the Now block
+### - [x] D3: Bill page and the Now block
 
 **Description:** `BillAmounts` shows Now in its three states (no savings yet, savings applied, $0 savings). The page header, facts and progress restyled around it.
 
 **Acceptance criteria:**
-- [ ] Unit: each state's text and screen-reader sentence; Now is exact in cents (685.10 − 0.20 shows $684.90); $0 savings strike nothing out.
-- [ ] Browser: applying savings with the demo controls changes Now from ink to green, with "Savings applied", without a reload; focus still lands on the progress.
+- [x] Unit: each state's text and screen-reader sentence; Now is exact in cents (685.10 − 0.20 shows $684.90); $0 savings strike nothing out.
+- [x] Browser: applying savings with the demo controls changes Now from ink to green, with "Savings applied", without a reload; focus still lands on the progress.
 
 **Files:** `components/BillAmounts.tsx` (+ test), `app/bills/[id]/page.tsx` · **Dependencies:** D2 · **Scope:** S
 
 ---
 
 ## Checkpoint A: the direction
-- [ ] Screenshots of dashboard and bill page (before and after savings), light and dark, 1280px and 360px
+- [x] Screenshots of dashboard and bill page (before and after savings), light and dark, 1280px and 360px
 - [ ] Review with you before the rest is restyled
 
 ---

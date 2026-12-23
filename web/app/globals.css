@@ -43,6 +43,8 @@
   --text-2xl--line-height: 1.2;
   --text-3xl: 1.9375rem;
   --text-3xl--line-height: 1.2;
+  --text-5xl: 3.0625rem; /* the bill's Now amount, nothing else */
+  --text-5xl--line-height: 1.1;
 }
 
 @layer base {

@@ -41,14 +41,23 @@ describe("BillTable", () => {
   });
 
   it.each<[BillStatus, string]>([
-    ["uploaded", "Uploaded · step 1 of 4"],
-    ["reviewing", "Reviewing · step 2 of 4"],
-    ["negotiating", "Negotiating · step 3 of 4"],
-    ["resolved", "Resolved · step 4 of 4"],
+    ["uploaded", "Step 1 of 4: Uploaded"],
+    ["reviewing", "Step 2 of 4: Reviewing"],
+    ["negotiating", "Step 3 of 4: Negotiating"],
+    ["resolved", "Step 4 of 4: Resolved"],
   ])("shows progress for status %s as text, not colour alone", (status, label) => {
     render(<BillTable bills={[bill({ status })]} />);
 
     expect(screen.getByText(label)).toBeTruthy();
+  });
+
+  // Restyled as blocks on phones, which can drop the elements' own roles; jsdom can't show that, so check the attributes.
+  it("states its table roles explicitly", () => {
+    const { container } = render(<BillTable bills={[bill()]} />);
+
+    const roles = { table: "table", thead: "rowgroup", tbody: "rowgroup", tr: "row", th: "columnheader", td: "cell" };
+    for (const [tag, role] of Object.entries(roles))
+      for (const el of container.querySelectorAll(tag)) expect(el.getAttribute("role"), tag).toBe(role);
   });
 
   it("links each provider name to its bill", () => {

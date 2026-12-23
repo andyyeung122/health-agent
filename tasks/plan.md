@@ -35,12 +35,12 @@ D4 and D5 don't depend on each other.
 ## Task List
 
 ### Phase 1: The look
-- [ ] D1: Tokens, typeface, header, shared styles
-- [ ] D2: Dashboard
-- [ ] D3: Bill page and the Now block
+- [x] D1: Tokens, typeface, header, shared styles
+- [x] D2: Dashboard
+- [x] D3: Bill page and the Now block
 
 ### Checkpoint A: the direction
-- [ ] Screenshots of dashboard and bill page, light and dark, 1280px and 360px
+- [x] Screenshots of dashboard and bill page, light and dark, 1280px and 360px
 - [ ] Review with you before the rest is restyled
 
 ### Phase 2: Everything else

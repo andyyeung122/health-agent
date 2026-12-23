@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { BillTable } from "@/components/BillTable";
+import { button } from "@/components/styles";
 import { getBills } from "@/lib/bff";
 import { getCurrentUser } from "@/lib/session";
 
@@ -9,10 +10,10 @@ export default function Dashboard() {
   return (
     <section aria-labelledby="your-bills">
       <div className="flex flex-wrap items-baseline justify-between gap-4">
-        <h1 id="your-bills" className="text-3xl font-semibold">
+        <h1 id="your-bills" className="text-3xl font-bold">
           Your bills
         </h1>
-        <Link href="/bills/new" className="rounded bg-black px-4 py-2 font-medium text-white dark:bg-white dark:text-black">
+        <Link href="/bills/new" className={button}>
           Upload a bill
         </Link>
       </div>

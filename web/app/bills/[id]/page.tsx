@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { Progress, date, usd } from "@/components/BillTable";
+import { BillAmounts } from "@/components/BillAmounts";
+import { Progress, date } from "@/components/BillTable";
 import { LineItems } from "@/components/LineItems";
 import { StatusControls } from "@/components/StatusControls";
 import { addLineItem, advanceStatus, removeLineItem } from "@/app/actions/bills";
@@ -27,20 +28,14 @@ async function BillDetails({ params }: { params: PageProps<"/bills/[id]">["param
   if (!bill) notFound(); // missing and someone else's look the same
 
   return (
-    <article aria-labelledby="bill-title">
-      <h1 id="bill-title" className="text-3xl font-semibold">{bill.providerName}</h1>
-      <p className="mt-1 opacity-80">{bill.description}</p>
+    <article aria-labelledby="bill-title" className="max-w-160">
+      <h1 id="bill-title" className="text-3xl font-bold wrap-anywhere">{bill.providerName}</h1>
+      <p className="mt-1 text-muted wrap-anywhere">{`${bill.description} · ${date.format(new Date(bill.serviceDate))}`}</p>
 
-      <dl className="mt-6 grid max-w-lg grid-cols-[auto_1fr] gap-x-6 gap-y-2">
-        <dt className="font-medium">Date of service</dt>
-        <dd>{date.format(new Date(bill.serviceDate))}</dd>
-        <dt className="font-medium">Billed</dt>
-        <dd className="tabular-nums">{usd.format(bill.billedAmount)}</dd>
-        <dt className="font-medium">Saved</dt>
-        <dd className="tabular-nums">{bill.savedAmount === null ? "Nothing yet" : usd.format(bill.savedAmount)}</dd>
-        <dt className="font-medium">Progress</dt>
-        <dd id="bill-progress" tabIndex={-1}><Progress status={bill.status} /></dd>
-      </dl>
+      <BillAmounts billed={bill.billedAmount} saved={bill.savedAmount} status={bill.status} />
+
+      {/* StatusControls moves focus here after a change. */}
+      <div id="bill-progress" tabIndex={-1} className="mt-8"><Progress status={bill.status} named /></div>
 
       {/* A plain link: the route answers with an attachment, so the browser downloads it. */}
       <a href={`/bills/${bill.id}/file`} className="mt-6 inline-block underline">Download the bill you uploaded</a>
