@@ -1,6 +1,6 @@
 # Spec: logging — V1
 
-Status: IMPLEMENTED 2026-12-21 (criteria 1–6 verified in the dev loop and by tests; not yet verified: the Compose stack, including its alert check, and CI on a tag)
+Status: IMPLEMENTED 2026-12-21 (criteria 1–6 verified in the dev loop and by tests; the Compose stack's alert check and CI verified on tag `v0.1.3`)
 Module id: `logging` (see [capability-map.md](capability-map.md)) · Depends on: `identity` (EmailAPI, implemented)
 
 ## Objective

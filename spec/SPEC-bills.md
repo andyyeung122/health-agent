@@ -1,6 +1,6 @@
 # Spec: bills — V1
 
-Status: IMPLEMENTED 2026-12-22 (criteria 2–8 verified in the dev loop and by tests; criterion 1 in the dev loop only; not yet verified: the Compose stack and CI on a tag, criterion 9)
+Status: IMPLEMENTED 2026-12-22 (criteria 2–9 verified; CI green on tag `v0.1.3`. Criterion 1 in the dev loop, and on the Compose stack through the API by CI's smoke test, but not yet in a browser on Compose)
 Module id: `bills` (see [capability-map.md](capability-map.md)) · Depends on: `identity`, `logging` (both implemented)
 
 ## Objective
@@ -177,7 +177,7 @@ if (bill is null) return NotFound();
 
 Verified 2026-12-22, in the native dev loop (Development settings) unless noted:
 
-- [ ] 1. Done in the dev loop (empty state, upload, bill page, `Uploaded · step 1 of 4`). **Not yet on the Compose stack**: Norton's TLS scanning breaks `docker build` on the dev machine.
+- [ ] 1. Done in the dev loop (empty state, upload, bill page, `Uploaded · step 1 of 4`). On Compose, CI's smoke test uploads, lists and downloads through the API (`v0.1.3`). **Not yet in a browser on Compose**: Norton's TLS scanning breaks `docker build` on the dev machine.
 - [x] 2. A 2 MB PDF, a 9 MB PDF and a 9 MB PNG came back byte-identical. The smoke script also compares bytes, against Production-mode apps.
 - [x] 3. Renamed `.txt`: WebAPI's message on the form, fields kept, nothing stored. 11 MB: refused in the browser with no request sent.
 - [x] 4. Second user: the 404 page for both addresses; WebAPI `404` on all five per-bill routes (integration theory), and the list shows only your own.
@@ -187,7 +187,7 @@ Verified 2026-12-22, in the native dev loop (Development settings) unless noted:
 - [x] 8. Keyboard only: upload (the file dialog opens on Enter), add and remove line items, every status step. After Remove or a status move, focus goes
   to the "Line items" heading or the bill's progress rather than the page body. axe-core 4.14.1 (all default rules): no violations on `/` (empty and with a bill),
   `/bills/new` (blank and with an error), `/bills/[id]` (no items, items, each status, a refused move, resolved) and the 404 page, light and dark.
-- [ ] 9. Local: all suites pass. **CI on a tag not yet run** (needs a push and tag).
+- [x] 9. All suites pass locally; CI green on `v0.1.3` (all three jobs). `v0.1.2` failed first: the migration bundle tripped over WebAPI's startup checks, fixed in `0ec856f`.
 
 ## Changes to delivery
 

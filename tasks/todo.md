@@ -188,13 +188,13 @@ Size limits in `next.config.ts` (`11mb`, both). `redirectFor` and the proxy matc
 
 ## Phase 4: Stack, accessibility, docs
 
-### - [ ] B11: Stack smoke test
+### - [x] B11: Stack smoke test
 
 **Description:** `stack-smoke.sh` uploads a tiny PDF, finds it in `/bills`, downloads it and compares.
 
 **Acceptance criteria:**
 - [x] Passes in the curl container against Production-mode apps on the host; fails if the download differs.
-- [ ] Passes on the Compose stack (locally if Norton allows, otherwise in CI on a tag you confirm).
+- [x] Passes on the Compose stack (locally if Norton allows, otherwise in CI on a tag you confirm). CI on `v0.1.3`.
 
 **Files:** `scripts/stack-smoke.sh` · **Scope:** XS
 
@@ -214,5 +214,5 @@ Size limits in `next.config.ts` (`11mb`, both). `redirectFor` and the proxy matc
 ---
 
 ## Checkpoint D: bills complete
-- [ ] Spec criteria 1–9; CI green on a tag (push and tag confirmed with you)
+- [x] Spec criteria 1–9; CI green on a tag (push and tag confirmed with you). `v0.1.3` green; criterion 1's browser pass on Compose is left to you (see SPEC-bills).
 - [ ] Review with you

@@ -71,7 +71,7 @@ B7–B8 and B9–B10 don't depend on each other.
 - [ ] Review with you
 
 ### Phase 4: Stack, accessibility, docs
-- [ ] B11: Stack smoke test
+- [x] B11: Stack smoke test
 - [x] B12: Accessibility, all criteria, docs
 
 ### Checkpoint D: bills complete

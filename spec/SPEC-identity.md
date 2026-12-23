@@ -1,6 +1,6 @@
 # Spec: identity — V1
 
-Status: IMPLEMENTED 2026-12-19 (criteria verified in the dev loop and by tests; not yet verified: the Compose stack from an empty volume, the stack smoke test, CI on a tag)
+Status: IMPLEMENTED 2026-12-19 (criteria verified in the dev loop and by tests; the Compose stack from an empty volume, the stack smoke test and CI verified on tag `v0.1.3`)
 Module id: `identity` (see [capability-map.md](capability-map.md)) · Depends on: `foundation` (implemented)
 
 ## Objective
