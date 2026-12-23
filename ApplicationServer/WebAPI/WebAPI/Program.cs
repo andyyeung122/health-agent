@@ -81,24 +81,27 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
     });
 builder.Services.AddHealthChecks();
 
-// Fail at startup, not on the first sign-up, if EmailAPI's address is missing.
-var emailApiBaseUrl = builder.Configuration["EmailApi:BaseUrl"]
-    ?? throw new InvalidOperationException("EmailApi:BaseUrl is not configured.");
+// Fail at startup, not on the first use, if a required setting is missing. Not under EF's tools or migration bundle:
+// they build this host only for AppDbContext, and the `migrate` container has just the connection string.
+string Required(string key, string message) =>
+    builder.Configuration[key] is { Length: > 0 } value ? value
+    : EF.IsDesignTime ? "" : throw new InvalidOperationException(message);
+
+var emailApiBaseUrl = Required("EmailApi:BaseUrl", "EmailApi:BaseUrl is not configured.");
 builder.Services.AddHttpClient<IEmailClient, EmailClient>(c =>
 {
     c.BaseAddress = new Uri(emailApiBaseUrl);
     c.Timeout = TimeSpan.FromSeconds(5); // sign-up waits at most this long for the welcome email
 });
 // Uploaded bill files (Azurite locally, Azure Blob Storage in `cloud`). Required, like EmailApi:BaseUrl.
-var billFiles = builder.Configuration["BillFiles:ConnectionString"];
-if (string.IsNullOrEmpty(billFiles))
-    throw new InvalidOperationException("BillFiles:ConnectionString is not configured (locally: UseDevelopmentStorage=true with Azurite running).");
+var billFiles = Required("BillFiles:ConnectionString",
+    "BillFiles:ConnectionString is not configured (locally: UseDevelopmentStorage=true with Azurite running).");
 // A user is waiting: give up after about 2 s of retries, not the SDK's default of 5 retries (~25 s).
 var blobOptions = new BlobClientOptions
 {
     Retry = { MaxRetries = 2, Delay = TimeSpan.FromSeconds(0.5), MaxDelay = TimeSpan.FromSeconds(2), NetworkTimeout = TimeSpan.FromSeconds(30) },
 };
-builder.Services.AddSingleton<IBillFileStore>(new BlobBillFileStore(new BlobContainerClient(billFiles, BlobBillFileStore.ContainerName, blobOptions)));
+builder.Services.AddSingleton<IBillFileStore>(_ => new BlobBillFileStore(new BlobContainerClient(billFiles, BlobBillFileStore.ContainerName, blobOptions)));
 builder.Services.AddOpenApi(o => o.AddDocumentTransformer((document, _, _) =>
 {
     // Lets client tools send "Authorization: Bearer <jwt>" from /auth/token.
