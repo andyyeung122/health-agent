@@ -11,10 +11,10 @@ export const metadata: Metadata = {
 export default function NewBillPage() {
   return (
     <section aria-labelledby="upload-bill">
-      <h1 id="upload-bill" className="text-3xl font-semibold">
+      <h1 id="upload-bill" className="text-3xl font-bold">
         Upload a bill
       </h1>
-      <p className="mt-2 max-w-lg">Enter the basic facts from the bill, then attach the PDF or a photo of it.</p>
+      <p className="mt-2 max-w-lg text-muted">Enter the basic facts from the bill, then attach the PDF or a photo of it.</p>
       <div className="mt-6">
         <Suspense fallback={<p>Loading…</p>}>
           <Form />

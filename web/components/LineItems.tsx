@@ -2,6 +2,7 @@
 
 import { useActionState, useRef } from "react";
 import { usd } from "@/components/BillTable";
+import { button, errorBox, input } from "@/components/styles";
 import type { LineItem } from "@/lib/types";
 
 export type LineItemState = { error?: string; values?: { description: string; amount: string } };
@@ -15,8 +16,6 @@ type Props = {
   add: Action;
   remove: Action;
 };
-
-const input = "mt-1 w-full rounded border border-black/20 px-3 py-2 dark:border-white/25 dark:bg-transparent";
 
 export function LineItems({ billId, items, editable, csrfToken, add, remove }: Props) {
   const [added, addAction, adding] = useActionState(add, {});
@@ -38,7 +37,7 @@ export function LineItems({ billId, items, editable, csrfToken, add, remove }: P
   );
 
   return (
-    <section aria-labelledby="line-items" className="mt-8 max-w-lg">
+    <section aria-labelledby="line-items" className="mt-10">
       <h2 id="line-items" ref={heading} tabIndex={-1} className="text-xl font-semibold">Line items</h2>
 
       {items.length === 0 ? (
@@ -46,23 +45,23 @@ export function LineItems({ billId, items, editable, csrfToken, add, remove }: P
       ) : (
         <table className="mt-2 w-full border-collapse text-left">
           <thead>
-            <tr className="border-b border-black/10 text-sm dark:border-white/15">
-              <th scope="col" className="py-2 pr-4 font-medium">Charge</th>
-              <th scope="col" className="py-2 pr-4 text-right font-medium">Amount</th>
+            <tr className="border-b border-ink text-sm">
+              <th scope="col" className="py-2 pr-4 font-semibold">Charge</th>
+              <th scope="col" className={`py-2 text-right font-semibold ${editable ? "pr-6" : ""}`}>Amount</th>
               {editable && <th scope="col" className="py-2"><span className="sr-only">Actions</span></th>}
             </tr>
           </thead>
           <tbody>
             {items.map((item) => (
-              <tr key={item.id} className="border-b border-black/5 dark:border-white/10">
-                <td className="py-2 pr-4">{item.description}</td>
-                <td className="py-2 pr-4 text-right tabular-nums">{usd.format(item.amount)}</td>
+              <tr key={item.id} className="border-b border-rule">
+                <td className="py-2 pr-4 wrap-anywhere">{item.description}</td>
+                <td className={`py-2 text-right tabular-nums ${editable ? "pr-6" : ""}`}>{usd.format(item.amount)}</td>
                 {editable && (
                   <td className="py-2 text-right">
                     <form action={removeAction}>
                       {hidden}
                       <input type="hidden" name="itemId" value={item.id} />
-                      <button type="submit" disabled={removing} aria-label={`Remove ${item.description}`} className="underline disabled:opacity-60">
+                      <button type="submit" disabled={removing} aria-label={`Remove ${item.description}`} className="cursor-pointer underline disabled:opacity-60">
                         Remove
                       </button>
                     </form>
@@ -73,8 +72,8 @@ export function LineItems({ billId, items, editable, csrfToken, add, remove }: P
           </tbody>
           <tfoot>
             <tr>
-              <th scope="row" className="py-2 pr-4 font-medium">Total</th>
-              <td className="py-2 pr-4 text-right font-medium tabular-nums">{usd.format(total)}</td>
+              <th scope="row" className="py-2 pr-4 font-semibold">Total</th>
+              <td className={`py-2 text-right font-semibold tabular-nums ${editable ? "pr-6" : ""}`}>{usd.format(total)}</td>
               {editable && <td />}
             </tr>
           </tfoot>
@@ -82,27 +81,27 @@ export function LineItems({ billId, items, editable, csrfToken, add, remove }: P
       )}
 
       {error && (
-        <p role="alert" className="mt-4 rounded border border-red-700 px-3 py-2 text-red-800 dark:text-red-300">{error}</p>
+        <p role="alert" className={`${errorBox} mt-4`}>{error}</p>
       )}
 
       {editable ? (
         <form action={addAction} className="mt-4 grid gap-4 sm:grid-cols-[1fr_10rem_auto] sm:items-end">
           {hidden}
           <div>
-            <label htmlFor="lineItemDescription" className="font-medium">Charge</label>
+            <label htmlFor="lineItemDescription" className="font-semibold">Charge</label>
             <input id="lineItemDescription" name="description" required maxLength={500} defaultValue={added.values?.description} className={input} />
           </div>
           <div>
-            <label htmlFor="lineItemAmount" className="font-medium">Amount (USD)</label>
+            <label htmlFor="lineItemAmount" className="font-semibold">Amount (USD)</label>
             <input id="lineItemAmount" name="amount" type="number" required min="0.01" max="99999999.99" step="0.01"
               defaultValue={added.values?.amount} className={input} />
           </div>
-          <button type="submit" disabled={adding} className="rounded bg-black px-4 py-2 font-medium text-white disabled:opacity-60 dark:bg-white dark:text-black">
+          <button type="submit" disabled={adding} className={button}>
             {adding ? "Adding…" : "Add line item"}
           </button>
         </form>
       ) : (
-        <p className="mt-4 text-sm opacity-80">Line items can no longer be changed: the bill is past the uploaded step.</p>
+        <p className="mt-4 text-sm text-muted">Line items can no longer be changed: the bill is past the uploaded step.</p>
       )}
     </section>
   );

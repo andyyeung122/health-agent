@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { button, errorBox, input } from "@/components/styles";
 import type { BillStatus } from "@/lib/types";
 
 export type StatusState = { error?: string; savedAmount?: string };
@@ -14,7 +15,6 @@ type Props = {
 
 const NEXT: Partial<Record<BillStatus, BillStatus>> = { uploaded: "reviewing", reviewing: "negotiating", negotiating: "resolved" };
 const label = (s: BillStatus) => s.charAt(0).toUpperCase() + s.slice(1);
-const input = "mt-1 w-full rounded border border-black/20 px-3 py-2 dark:border-white/25 dark:bg-transparent";
 
 // Spec decision 1: stands in for an advocate's console. The page shows it only when WebAPI says it's on.
 export function StatusControls({ billId, status, csrfToken, action }: Props) {
@@ -28,9 +28,9 @@ export function StatusControls({ billId, status, csrfToken, action }: Props) {
   if (!next) return null; // resolved: nothing more to do
 
   return (
-    <section aria-labelledby="demo-controls" className="mt-8 max-w-lg rounded-lg border border-dashed border-black/30 p-4 dark:border-white/30">
+    <section aria-labelledby="demo-controls" className="mt-10 rounded border border-dashed border-muted p-4">
       <h2 id="demo-controls" className="text-xl font-semibold">Demo controls</h2>
-      <p className="mt-1 text-sm opacity-80">In the real service an advocate moves your bill forward. In this demo you can do it yourself.</p>
+      <p className="mt-1 text-sm text-muted">In the real service an advocate moves your bill forward. In this demo you can do it yourself.</p>
 
       <form action={formAction} className="mt-4 flex flex-wrap items-end gap-4">
         <input type="hidden" name="billId" value={billId} />
@@ -38,18 +38,18 @@ export function StatusControls({ billId, status, csrfToken, action }: Props) {
         <input type="hidden" name="status" value={next} />
         {next !== "reviewing" && (
           <div>
-            <label htmlFor="savedAmount" className="font-medium">Savings found (USD)</label>
+            <label htmlFor="savedAmount" className="font-semibold">Savings found (USD)</label>
             <input id="savedAmount" name="savedAmount" type="number" min="0" step="0.01" required={next === "resolved"}
               defaultValue={state.savedAmount} className={input} />
           </div>
         )}
-        <button type="submit" disabled={pending} className="rounded bg-black px-4 py-2 font-medium text-white disabled:opacity-60 dark:bg-white dark:text-black">
+        <button type="submit" disabled={pending} className={button}>
           {`Move to ${label(next)}`}
         </button>
       </form>
 
       {state.error && (
-        <p role="alert" className="mt-4 rounded border border-red-700 px-3 py-2 text-red-800 dark:text-red-300">{state.error}</p>
+        <p role="alert" className={`${errorBox} mt-4`}>{state.error}</p>
       )}
     </section>
   );

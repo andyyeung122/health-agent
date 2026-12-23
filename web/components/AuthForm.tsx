@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
+import { button, errorBox, input } from "@/components/styles";
 
 export type AuthState = { error?: string };
 
@@ -10,23 +11,21 @@ type Props = {
   action: (state: AuthState, form: FormData) => Promise<AuthState>;
 };
 
-const input = "mt-1 w-full rounded border border-black/20 px-3 py-2 dark:border-white/25 dark:bg-transparent";
-
 export function AuthForm({ mode, action }: Props) {
   const [state, formAction, pending] = useActionState(action, {});
   const signUp = mode === "sign-up";
 
   return (
-    <form action={formAction} className="mx-auto flex max-w-sm flex-col gap-4">
-      <h1 className="text-3xl font-semibold">{signUp ? "Create your account" : "Sign in"}</h1>
+    <form action={formAction} className="flex max-w-sm flex-col gap-4">
+      <h1 className="text-3xl font-bold">{signUp ? "Create your account" : "Sign in"}</h1>
 
       <div>
-        <label htmlFor="email" className="font-medium">Email</label>
+        <label htmlFor="email" className="font-semibold">Email</label>
         <input id="email" name="email" type="email" autoComplete="email" required className={input} />
       </div>
 
       <div>
-        <label htmlFor="password" className="font-medium">Password</label>
+        <label htmlFor="password" className="font-semibold">Password</label>
         <input
           id="password"
           name="password"
@@ -37,11 +36,11 @@ export function AuthForm({ mode, action }: Props) {
           aria-describedby={signUp ? "password-hint" : undefined}
           className={input}
         />
-        {signUp && <p id="password-hint" className="mt-1 text-sm opacity-75">At least 12 characters.</p>}
+        {signUp && <p id="password-hint" className="mt-1 text-sm text-muted">At least 12 characters.</p>}
       </div>
 
       {state.error && (
-        <p role="alert" className="rounded border border-red-700 px-3 py-2 text-red-800 dark:text-red-300">
+        <p role="alert" className={errorBox}>
           {state.error}
         </p>
       )}
@@ -49,7 +48,7 @@ export function AuthForm({ mode, action }: Props) {
       <button
         type="submit"
         disabled={pending}
-        className="rounded bg-black px-4 py-2 font-medium text-white disabled:opacity-60 dark:bg-white dark:text-black"
+        className={button}
       >
         {pending ? "Please wait…" : signUp ? "Create account" : "Sign in"}
       </button>

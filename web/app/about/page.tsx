@@ -27,15 +27,15 @@ const steps = [
 export default function AboutPage() {
   return (
     <section aria-labelledby="how-it-works">
-      <h1 id="how-it-works" className="text-3xl font-semibold">
+      <h1 id="how-it-works" className="text-3xl font-bold">
         How it works
       </h1>
-      <ol className="mt-8 grid gap-6 sm:grid-cols-2">
+      <ol className="mt-8 grid gap-x-10 gap-y-8 sm:grid-cols-2">
         {steps.map((step, i) => (
-          <li key={step.title} className="rounded-lg border border-black/10 p-6 dark:border-white/15">
-            <p className="text-sm font-medium opacity-70">Step {i + 1}</p>
+          <li key={step.title} className="border-t border-ink pt-4">
+            <p className="text-sm text-muted">Step {i + 1}</p>
             <h2 className="mt-1 text-xl font-semibold">{step.title}</h2>
-            <p className="mt-2 leading-relaxed">{step.body}</p>
+            <p className="mt-2 max-w-prose">{step.body}</p>
           </li>
         ))}
       </ol>

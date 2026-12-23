@@ -45,7 +45,7 @@ marks an input. axe checks text contrast; the borders and focus ring are checked
 **Type:** one family, **Atkinson Hyperlegible Next** (variable, 200–800), through `next/font/google`, which self-hosts it at
 build time (no request to Google from the browser). The Braille Institute drew it for low-vision readers, so characters people
 misread on bills (`1 l I`, `0 O`, `5 S`) stay distinct. Amounts use tabular figures. Scale (1.25 ratio, 16 px body):
-14 / 16 / 20 / 25 / 31 px, and 49 px (two steps up) for the Now amount alone; weights 400 for body, 600 for labels and headings, 750 for the headline amount. Body line length up
+14 / 16 / 20 / 25 / 31 px, and 49 px (two steps up; less on phones, so the largest amount fits) for the Now amount alone; weights 400 for body, 600 for labels and headings, 750 for the headline amount. Body line length up
 to about 70 characters; line height 1.5 for body text, 1.2 for headings. *If the face turns out to have no tabular figures,
 use Public Sans and say so in the plan.*
 

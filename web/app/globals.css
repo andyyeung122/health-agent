@@ -43,13 +43,14 @@
   --text-2xl--line-height: 1.2;
   --text-3xl: 1.9375rem;
   --text-3xl--line-height: 1.2;
-  --text-5xl: 3.0625rem; /* the bill's Now amount, nothing else */
+  --text-5xl: min(3.0625rem, 11.5vw); /* the bill's Now amount, nothing else; $99,999,999.99 fits a 360px screen */
   --text-5xl--line-height: 1.1;
 }
 
 @layer base {
   /* One ring for everything that takes focus, including the headings that receive it after a change. */
-  :focus-visible {
+  :focus-visible,
+  input:focus-within /* a date field's own calendar button */ {
     outline: 2px solid var(--focus);
     outline-offset: 3px;
   }
