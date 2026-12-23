@@ -17,7 +17,7 @@ Hyperlegible Next replaces Geist and Geist Mono. Header and account menu restyle
 **Acceptance criteria:**
 - [x] In the browser, body text computes to Atkinson Hyperlegible Next, digits all measure the same width with `tabular-nums`, and nothing is requested from Google.
 - [x] Header fits 360px without sideways scrolling, with a long email address.
-- [x] Focus ring visible on links, buttons and inputs, at least 3:1 in both modes.
+- [ ] Focus ring visible on links, buttons and inputs, at least 3:1 in both modes. (Contrast calculated: 13:1 light, 8.8:1 dark. Seeing it on every control is part of D6.)
 
 **Files:** `app/globals.css`, `app/layout.tsx`, `components/styles.ts`, `components/AccountMenu.tsx` · **Dependencies:** none · **Scope:** S
 
