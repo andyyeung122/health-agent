@@ -239,7 +239,7 @@ each behavior listed above gets a test.
 - Auth, and the API trusting only the BFF → `identity` module.
 - CORS: not needed, because the browser never calls the BFF directly in this module.
 - Shared TypeScript types generated from OpenAPI: revisit once there are more than a few endpoints.
-- Styling beyond Tailwind defaults: a design pass comes with `bills`, when real screens exist.
+- Styling beyond Tailwind defaults: a design pass comes with `bills`, when real screens exist. (Done: [SPEC-design.md](SPEC-design.md). Colours and type are tokens in `web/app/globals.css`.)
 - Logging and observability beyond the default console logger: revisit in `cloud` (Application Insights).
 
 ## Decisions (resolved 2026-11-27)

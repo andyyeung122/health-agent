@@ -41,11 +41,11 @@ D4 and D5 don't depend on each other.
 
 ### Checkpoint A: the direction
 - [x] Screenshots of dashboard and bill page, light and dark, 1280px and 360px
-- [ ] Review with you before the rest is restyled
+- [x] Review with you before the rest is restyled
 
 ### Phase 2: Everything else
-- [ ] D4: Upload form, line items, demo controls
-- [ ] D5: Sign-in, sign-up, code step, about, error, 404
+- [x] D4: Upload form, line items, demo controls
+- [x] D5: Sign-in, sign-up, code step, about, error, 404
 - [ ] D6: All criteria, screenshots, docs
 
 ### Checkpoint B: design complete

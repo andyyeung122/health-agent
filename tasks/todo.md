@@ -17,7 +17,7 @@ Hyperlegible Next replaces Geist and Geist Mono. Header and account menu restyle
 **Acceptance criteria:**
 - [x] In the browser, body text computes to Atkinson Hyperlegible Next, digits all measure the same width with `tabular-nums`, and nothing is requested from Google.
 - [x] Header fits 360px without sideways scrolling, with a long email address.
-- [ ] Focus ring visible on links, buttons and inputs, at least 3:1 in both modes. (Contrast calculated: 13:1 light, 8.8:1 dark. Seeing it on every control is part of D6.)
+- [x] Focus ring visible on links, buttons and inputs, at least 3:1 in both modes. (13:1 light, 8.8:1 dark.)
 
 **Files:** `app/globals.css`, `app/layout.tsx`, `components/styles.ts`, `components/AccountMenu.tsx` · **Dependencies:** none · **Scope:** S
 
@@ -49,31 +49,31 @@ Hyperlegible Next replaces Geist and Geist Mono. Header and account menu restyle
 
 ## Checkpoint A: the direction
 - [x] Screenshots of dashboard and bill page (before and after savings), light and dark, 1280px and 360px
-- [ ] Review with you before the rest is restyled
+- [x] Review with you before the rest is restyled
 
 ---
 
 ## Phase 2: Everything else
 
-### - [ ] D4: Upload form, line items, demo controls
+### - [x] D4: Upload form, line items, demo controls
 
 **Description:** Restyle the three with the tokens and shared styles. Demo controls keep their dashed outline. No change to behaviour or button names.
 
 **Acceptance criteria:**
-- [ ] Existing tests pass unchanged, including the focus moves and kept values.
-- [ ] Browser: usable at 360px; error states readable in light and dark.
+- [x] Existing tests pass unchanged, including the focus moves and kept values.
+- [x] Browser: usable at 360px; error states readable in light and dark.
 
 **Files:** `components/UploadBillForm.tsx`, `components/LineItems.tsx`, `components/StatusControls.tsx`, `app/bills/new/page.tsx` · **Dependencies:** D1 · **Scope:** S
 
 ---
 
-### - [ ] D5: Sign-in, sign-up, code step, about, error, 404
+### - [x] D5: Sign-in, sign-up, code step, about, error, 404
 
 **Description:** Restyle the remaining pages. New `app/not-found.tsx` with a link to the dashboard.
 
 **Acceptance criteria:**
-- [ ] Existing form tests pass unchanged.
-- [ ] Browser: a made-up address and someone else's bill both show the new 404 page; `/about` stays static in the build output.
+- [x] Existing form tests pass unchanged.
+- [x] Browser: a made-up address and someone else's bill both show the new 404 page; `/about` stays static in the build output.
 
 **Files:** `components/AuthForm.tsx`, `components/VerifyCodeForm.tsx`, `app/about/page.tsx`, `app/error.tsx`, `app/not-found.tsx` · **Dependencies:** D1 · **Scope:** S
 
@@ -84,7 +84,7 @@ Hyperlegible Next replaces Geist and Geist Mono. Header and account menu restyle
 **Description:** Run every success criterion, share the screenshots, then note the design in `SPEC-foundation.md` and `SPEC-bills.md` and mark the delta implemented.
 
 **Acceptance criteria:**
-- [ ] No raw palette colours or `dark:` left outside tests; axe clean on every page and state in criterion 3, light and dark; the B12 keyboard run passes.
+- [x] No raw palette colours or `dark:` left outside tests; axe clean on every page and state in criterion 3, light and dark; the B12 keyboard run passes.
 - [ ] Screenshots shared before the last commit; every criterion ticked or listed as unverified.
 
 **Files:** `spec/*.md`, fixes the checks turn up · **Dependencies:** D4, D5 · **Scope:** S
@@ -92,5 +92,5 @@ Hyperlegible Next replaces Geist and Geist Mono. Header and account menu restyle
 ---
 
 ## Checkpoint B: design complete
-- [ ] Spec criteria 1–8
+- [ ] Spec criteria 1–8 (1–7 pass; 8 is your review of the screenshots)
 - [ ] Review with you

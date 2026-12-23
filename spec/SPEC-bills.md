@@ -206,7 +206,7 @@ Verified 2026-12-22, in the native dev loop (Development settings) unless noted:
 - Virus scanning: Microsoft Defender for Storage in `cloud`. Until then files are only ever downloaded by the person who uploaded them.
 - HEIC photos (iPhone default), image previews, removing location data from photos.
 - Paging and search on the dashboard; per-user storage quotas and rate limits.
-- A visual design pass → its own delta, right after this module.
+- A visual design pass → its own delta, right after this module. (Done: [SPEC-design.md](SPEC-design.md). The bill page now leads with the Now amount, and progress reads `Step 1 of 4: Uploaded`.)
 
 ## Decisions
 
