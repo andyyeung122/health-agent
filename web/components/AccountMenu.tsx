@@ -7,10 +7,10 @@ type Props = {
 // The CSRF token rides along as a hidden field; the signOut action sends it as X-CSRF-Token.
 export function AccountMenu({ email, csrfToken, signOut }: Props) {
   return (
-    <form action={signOut} className="ml-auto flex items-center gap-4">
-      <span className="text-sm opacity-80">{email}</span>
+    <form action={signOut} className="flex min-w-0 max-w-full items-center gap-4 sm:ml-auto">
+      <span className="truncate text-sm text-muted">{email}</span>
       <input type="hidden" name="csrfToken" value={csrfToken} />
-      <button type="submit" className="underline">Sign out</button>
+      <button type="submit" className="shrink-0 cursor-pointer underline">Sign out</button>
     </form>
   );
 }

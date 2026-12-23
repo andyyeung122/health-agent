@@ -1,26 +1,54 @@
 @import "tailwindcss";
 
+/* Design tokens (spec/SPEC-design.md). Dark mode only swaps these values, so components never need a dark: variant. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  color-scheme: light dark;
+  --paper: #f5f7f6;
+  --ink: #1c2b4a;
+  --muted: #56627a; /* also input borders: they need 3:1 */
+  --rule: #d3d9de; /* dividers only: too faint to mark an input */
+  --saved: #17694a;
+  --correction: #b3261e;
+  --focus: #1c2b4a;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --paper: #121a2b;
+    --ink: #e4e8f0;
+    --muted: #a3adc2;
+    --rule: #2b3650;
+    --saved: #6cd3a5;
+    --correction: #f2958c;
+    --focus: #9db7ff;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@theme inline {
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-rule: var(--rule);
+  --color-saved: var(--saved);
+  --color-correction: var(--correction);
+  --font-sans: var(--font-atkinson);
+
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.5;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.2;
+  --text-2xl: 1.5625rem;
+  --text-2xl--line-height: 1.2;
+  --text-3xl: 1.9375rem;
+  --text-3xl--line-height: 1.2;
+}
+
+@layer base {
+  /* One ring for everything that takes focus, including the headings that receive it after a change. */
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 3px;
+  }
 }
