@@ -1,6 +1,6 @@
 # Spec Delta: design pass
 
-Status: proposed (draft 2026-12-23)
+Status: APPROVED 2026-12-23
 Changes: `web/` only. Promised by [SPEC-foundation.md](SPEC-foundation.md) ("a design pass comes with `bills`, when real screens exist")
 and [SPEC-bills.md](SPEC-bills.md) ("its own delta, right after this module"). Everything not named here inherits from those specs.
 
@@ -31,12 +31,12 @@ or struck out, one green for money you keep. The one bold thing is **how amounts
 | Token | Light | Dark | Used for |
 |---|---|---|---|
 | `paper` | `#F5F7F6` cool off-white | `#121A2B` deep ink blue | page background |
-| `ink` | `#1C2B4A` ballpoint blue | `#E4E8F0` | text, primary buttons, focus ring (light) |
+| `ink` | `#1C2B4A` ballpoint blue | `#E4E8F0` | text, primary buttons (with `paper` as their text) |
 | `muted` | `#56627A` | `#A3ADC2` | secondary text (descriptions, dates, hints) and input borders |
 | `rule` | `#D3D9DE` | `#2B3650` | table rules and dividers only (decorative: 1.3–1.5:1) |
-| `saved` | `#17694A` | `#6CD3A5` | savings, the resolved step |
+| `saved` | `#17694A` | `#6CD3A5` | savings, the Now amount once savings are applied, the resolved step |
 | `correction` | `#B3261E` | `#F2958C` | errors, struck-out billed amounts |
-| `focus` (dark only) | — | `#9DB7FF` | focus ring on dark |
+| `focus` | `#1C2B4A` (same as `ink`) | `#9DB7FF` | focus ring |
 
 Against `paper`, text colours measure 5.7–14:1 (light) and 7.7–14:1 (dark), above AA's 4.5:1; input borders (`muted`) and the focus ring
 are well above the 3:1 that WCAG asks for non-text. `rule` is too faint for anything you must see to use the page, so it never
@@ -49,21 +49,26 @@ misread on bills (`1 l I`, `0 O`, `5 S`) stay distinct. Amounts use tabular figu
 to about 70 characters; line height 1.5 for body text, 1.2 for headings. *If the face turns out to have no tabular figures,
 use Public Sans and say so in the plan.*
 
-**Amounts (the bold part):** on the bill page, the amount is the headline, not a row in a list:
+**Amounts (the bold part):** on the bill page, what the bill stands at **now** is the headline, not a row in a list. It is always
+shown, and it visibly changes once savings are applied:
 
 ```
-Summit Urgent Care
-Urgent care visit · Oct 21, 2026                       ← muted; see copy rules for the dot
+Before savings                        After savings
+Summit Urgent Care                    Summit Urgent Care
+Urgent care visit · Oct 21, 2026      Urgent care visit · Oct 21, 2026
 
-  $685.00                                   before savings: one large ink amount
-  ̶$̶6̶8̶5̶.̶0̶0̶  $472.65   You saved $212.35     after: billed struck out in `correction`,
-                                            what's left in large ink, savings in `saved`
-  Step 4 of 4: Resolved
-  [■■■■] Uploaded  Reviewing  Negotiating  Resolved
+Now                                   Now
+$685.00            ← ink              $472.65            ← `saved` green
+No savings applied yet  ← muted       Billed $685.00     ← number struck out in `correction`
+                                      Savings applied: −$212.35   ← `saved` green
 ```
 
-The struck-out number is also written out for screen readers ("Billed $685.00, now $472.65 after $212.35 saved"), because
-line-through isn't announced. "Now" (billed − saved) is shown only when savings exist; it is derived on the page, not stored.
+- **When it changes:** as soon as the bill has savings above $0, whether it is `negotiating` or `resolved`. Now = billed − saved, worked out
+  in cents on the page and not stored.
+- **How you can tell:** three signals, so colour is never the only one: the words "Savings applied", the struck-out billed amount, and the green.
+- **Savings of $0** on a resolved bill: Now stays in ink, nothing is struck out, and the line reads "No savings found".
+- **Screen readers** hear one sentence instead of the pieces, because line-through isn't announced: "Now $472.65. Billed $685.00, savings applied $212.35."
+- Until `payments`, Now leaves out the fee. That module decides how the fee joins this block.
 
 **Progress:** four named steps on one line: done steps filled in `ink`, the current one outlined and named in bold, later
 ones in `muted`. Resolved fills the track in `saved`. The visible text stays the accessible name; the track itself stays
@@ -83,8 +88,8 @@ Dashboard ≥ 640px                                Dashboard < 640px
                                                  └──────────────────────┘
 ```
 
-Below 640px each bill is a stacked block (the same `<table>` markup restyled, so the table semantics stay), and no page scrolls
-sideways at 360px.
+Below 640px each bill is a stacked block. It is the same `<table>` restyled, with explicit ARIA table roles, because browsers can drop a
+table's semantics once its `display` changes. No page scrolls sideways at 360px.
 
 **Demo controls** keep the dashed outline: dashed means "not part of the real product", which is information, not decoration.
 
@@ -116,16 +121,17 @@ belong together (provider meta line), not as the progress label. Progress reads 
 4. Every interactive element shows a focus ring with at least 3:1 contrast against `paper`, in both modes. The B12 keyboard
    flows still pass, including where focus lands after Remove and a status move.
 5. At 360px wide, no page scrolls sideways; the dashboard shows each bill as a stacked block; everything is still reachable by keyboard.
-6. A resolved bill's page shows the billed amount struck out, what's left, and the savings, and a screen reader hears all three
-   in one sentence. A bill with no savings shows only the billed amount.
-7. Nothing else changes: the same routes, actions, requests and button names. All tests pass; the only test edits are for the
+6. The bill page always shows Now. With no savings it equals the billed amount, in ink, with "No savings applied yet". With savings it is
+   billed − saved, in green, with the billed amount struck out and "Savings applied: −$…", and a screen reader hears it as one sentence.
+   Savings of $0 strike nothing out. Applying savings with the demo controls changes the block without a reload.
+7. Nothing else changes: the same routes, actions, requests and button names. All tests pass; the only edits to existing tests are for the
    progress label and the new markup they assert on.
 8. Screenshots of each page in criterion 3, light and dark, at 1280px and 360px, are shared for your review before the last commit.
 
 ## Boundaries
 
 - **Always:** colours and type come from the tokens; check light and dark together; keep the visible text the accessible name.
-- **Ask first:** any new npm package (none planned: `next/font` is already in use); changing copy beyond the progress label.
+- **Ask first:** any new npm package (none planned: `next/font` is already in use); changing copy beyond the progress label, the Now block and the 404 page.
 - **Never:** a UI kit or icon library; fonts or images loaded from a third party at run time; motion that plays on its own;
   changes to server actions, the BFF or WebAPI; colour as the only signal (every coloured state also has words).
 
@@ -136,7 +142,13 @@ belong together (provider meta line), not as the progress label. Progress reads 
 - A manual light/dark switch: the system setting is enough for now.
 - The payments screens: designed in their own module, with these tokens.
 
+## Decisions
+
+Settled on approval (2026-12-23):
+
+1. **Typeface:** Atkinson Hyperlegible Next.
+2. **"Now" is always shown** on the bill page. When savings are applied it changes amount and colour, and says so in words.
+
 ## Open Questions
 
-1. **Typeface:** Atkinson Hyperlegible Next (proposed, for legibility), or something else you have in mind?
-2. **"Now" amount:** show billed − saved on the bill page (proposed), or only the savings, until `payments` adds the fee?
+None.

@@ -1,95 +1,66 @@
-# Implementation Plan: bills
+# Implementation Plan: design pass
 
-Source spec: [spec/SPEC-bills.md](../spec/SPEC-bills.md)
+Source spec: [spec/SPEC-design.md](../spec/SPEC-design.md)
 Task details: [tasks/todo.md](todo.md)
-Previous plans: [archive/](archive/) (still open there, for you: identity's I11 and logging's L8 checks on the Compose stack)
+Previous plans: [archive/](archive/) (still open there, for you: the four bills reviews, and bills criterion 1 in a browser on the Compose stack)
 
 ## Overview
 
-Owners come first, because everything else depends on "only my bills". Then the upload path is built end to end
-(storage → WebAPI → HealthPortal → web), since it holds most of the risk. Line items and status follow as two
-smaller slices, each through all three apps. Smoke test, accessibility and docs come last.
+Tokens and type come first, because every page uses them. The two pages that carry the design, the dashboard and the bill page, come next,
+and you see them before the rest is restyled. A change of direction is cheap at that point and expensive later.
 
 ## Dependency Graph
 
 ```
-B1 Owners, line-item table, migration; GET /bills shows only mine
- └── B2 File store (Azurite) + file type from content
-      └── B3 WebAPI: upload, detail, download
-           └── B4 HealthPortal: pass-through
-                └── B5 web: upload form, empty state
-                     └── B6 web: bill page, download
-                          ├── B7 line items: WebAPI + HealthPortal ── B8 web
-                          └── B9 status: WebAPI + HealthPortal ────── B10 web
-                                                                      └── B11 stack smoke ── B12 a11y, criteria, docs
+D1 tokens, typeface, header, shared button and error styles
+ ├── D2 dashboard: progress track, stacked rows on phones
+ │    └── D3 bill page: the Now block
+ │         └── Checkpoint A: you review the look
+ │              ├── D4 upload form, line items, demo controls
+ │              └── D5 sign-in, sign-up, code step, about, error, 404
+ │                   └── D6 all criteria, screenshots, docs
 ```
 
-B7–B8 and B9–B10 don't depend on each other.
+D4 and D5 don't depend on each other.
 
 ## Architecture Decisions
 
-- **One migration** (B1) creates all of the spec's schema, including the line-item table, so the seeded rows are dealt with once.
-  The placeholder defaults EF adds for new required columns are removed by hand: an insert without an owner must fail, not get a zero id.
-- **`MyBills` is the only way into the table** from `BillsController`. A theory test runs every `{id}` endpoint as another user, and each later task adds its endpoint to it.
-- **The file store is three methods** (`SaveAsync`, `OpenAsync`, `DeleteAsync`) over one private container, `bill-files`, which is created on save if missing.
-- **Size is checked explicitly in WebAPI** (`file.Length` → `413`). `RequestSizeLimit` (11 MB) in WebAPI and HealthPortal is only a backstop,
-  because the in-memory test server doesn't enforce it.
-- **HealthPortal forwards rather than re-models.** One `ForwardAsync` in `ApiClient` sends method, path, body and content type, and one helper copies back
-  the status, body and the download headers. Each route is still its own action, so nothing is reachable by accident. `GET /api/bills` stays as it is.
-- **The upload form checks the size in the browser**, because Next.js rejects a body over `bodySizeLimit` before the action runs. WebAPI remains the authority.
-- **Header on the new pages:** `@account/bills/[...path]/page.tsx` re-exports the existing account menu; without it, a reload of `/bills/*` would lose it.
-- **Adding a line item locks the bill's row**, so the 100 limit and the `uploaded` rule hold under simultaneous requests. Status uses one conditional `UPDATE`.
+- **Dark mode lives in the tokens.** `globals.css` swaps the CSS variables under `prefers-color-scheme: dark`, so components name one colour and lose their `dark:` pairs.
+- **Shared styles are class strings in one file** (`components/styles.ts`: button, input, error), not wrapper components. Inputs and buttons keep their native elements.
+- **One focus ring rule** in `globals.css` for everything focusable, including the heading and progress that receive focus after Remove and status moves.
+- **`BillAmounts` is its own component**, because it has the only new logic (cents, three states) and needs tests. It renders on the server; the status action already refreshes the page.
+- **`#bill-progress` keeps its id and `tabIndex`**: the status controls move focus there.
+- **Geist Mono goes too.** Only the sign-in code uses it, and Atkinson already keeps `0/O` and `1/l/I` apart.
 
 ## Task List
 
-### Phase 1: My own bills, and uploads (backend)
-- [x] B1: Owners, line-item table, migration
-- [x] B2: File store and file type
-- [x] B3: WebAPI upload, detail, download
-- [x] B4: HealthPortal pass-through
+### Phase 1: The look
+- [ ] D1: Tokens, typeface, header, shared styles
+- [ ] D2: Dashboard
+- [ ] D3: Bill page and the Now block
 
-### Checkpoint A: upload through the BFF
-- [x] All suites green; curl through HealthPortal uploads a PDF and downloads the same bytes
-- [ ] Review with you
+### Checkpoint A: the direction
+- [ ] Screenshots of dashboard and bill page, light and dark, 1280px and 360px
+- [ ] Review with you before the rest is restyled
 
-### Phase 2: Upload in the browser
-- [x] B5: Upload form, empty state, limits
-- [x] B6: Bill page and download
+### Phase 2: Everything else
+- [ ] D4: Upload form, line items, demo controls
+- [ ] D5: Sign-in, sign-up, code step, about, error, 404
+- [ ] D6: All criteria, screenshots, docs
 
-### Checkpoint B: first complete flow
-- [x] Spec criteria 1–4 and 7 in the dev loop, in a real browser with two users
-- [ ] Review with you
-
-### Phase 3: Line items and status
-- [x] B7: Line items: WebAPI + HealthPortal
-- [x] B8: Line items: web
-- [x] B9: Status: WebAPI + HealthPortal
-- [x] B10: Status: web
-
-### Checkpoint C: full lifecycle
-- [ ] Spec criteria 5 and 6 in the dev loop
-- [ ] Review with you
-
-### Phase 4: Stack, accessibility, docs
-- [x] B11: Stack smoke test
-- [x] B12: Accessibility, all criteria, docs
-
-### Checkpoint D: bills complete
-- [ ] Spec criteria 1–9; CI green on a tag (push and tag confirmed with you)
+### Checkpoint B: design complete
+- [ ] Spec criteria 1–8
 - [ ] Review with you
 
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |
-|------|--------|------------|
-| A file passes through four size limits (proxy, Server Action, HealthPortal, WebAPI); one too small cuts it off, and the proxy does so **silently** | High | Upload is built before everything else. B5 sends a 9 MB file through the real apps and compares bytes. |
-| An endpoint forgets the owner check | High | `MyBills` plus the cross-user theory test covering every `{id}` route. |
-| The migration deletes rows | Med | Only the four seeded ids, by id. Any other bill has no owner, so the migration stops with an error instead of deleting it. Tested on a database that has the seeds. |
-| The storage SDK uses a newer API version than Azurite knows | Med | B2 meets it first. Fallback: Azurite's documented `--skipApiVersionCheck`. |
-| Storage down: the SDK retries, so the user waits long for the `500` | Med | B3 measures it and sets retry and timeout options if it takes over about 10 s. |
-| Port 10000 is in the range Windows hands out on this machine, so it may be taken now and then | Low | Clear error from Docker; retry. Free today. |
-| Next.js streams `/bills/[id]`, so a missing bill may show the 404 page with status `200` | Low | The page is what the spec asks for; WebAPI and HealthPortal answer a real `404`. |
-| Norton blocks `docker build` here | Med | As before: Compose checks run when you pause its scanning, or in CI. |
+|---|---|---|
+| The typeface has no tabular figures | Med | Measured first thing in D1 (digit widths in the browser); Public Sans if not, and you're told |
+| Stacked rows lose table semantics | Med | Explicit roles, checked in the browser's accessibility tree at 360px |
+| Restyling breaks focus moves or keyboard flows | Med | Existing focus tests, plus the B12 keyboard run again in D6 |
+| Half-restyled app between D1 and D5 | Low | Nothing is pushed until you say so; old classes still render on the new background |
+| The font download at build time is blocked (Norton) | Low | Geist is already fetched the same way; the build shows it at once in D1 |
 
 ## Open Questions
 
