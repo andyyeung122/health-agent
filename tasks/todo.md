@@ -79,18 +79,18 @@ Hyperlegible Next replaces Geist and Geist Mono. Header and account menu restyle
 
 ---
 
-### - [ ] D6: All criteria, screenshots, docs
+### - [x] D6: All criteria, screenshots, docs
 
 **Description:** Run every success criterion, share the screenshots, then note the design in `SPEC-foundation.md` and `SPEC-bills.md` and mark the delta implemented.
 
 **Acceptance criteria:**
 - [x] No raw palette colours or `dark:` left outside tests; axe clean on every page and state in criterion 3, light and dark; the B12 keyboard run passes.
-- [ ] Screenshots shared before the last commit; every criterion ticked or listed as unverified.
+- [x] Screenshots shared before the last commit; every criterion ticked or listed as unverified.
 
 **Files:** `spec/*.md`, fixes the checks turn up · **Dependencies:** D4, D5 · **Scope:** S
 
 ---
 
 ## Checkpoint B: design complete
-- [ ] Spec criteria 1–8 (1–7 pass; 8 is your review of the screenshots)
-- [ ] Review with you
+- [x] Spec criteria 1–8 (screenshots reviewed 2026-12-23)
+- [x] Review with you

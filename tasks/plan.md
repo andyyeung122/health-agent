@@ -46,11 +46,11 @@ D4 and D5 don't depend on each other.
 ### Phase 2: Everything else
 - [x] D4: Upload form, line items, demo controls
 - [x] D5: Sign-in, sign-up, code step, about, error, 404
-- [ ] D6: All criteria, screenshots, docs
+- [x] D6: All criteria, screenshots, docs
 
 ### Checkpoint B: design complete
-- [ ] Spec criteria 1–8
-- [ ] Review with you
+- [x] Spec criteria 1–8
+- [x] Review with you
 
 ## Risks and Mitigations
 

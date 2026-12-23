@@ -1,6 +1,6 @@
 # Spec Delta: design pass
 
-Status: APPROVED 2026-12-23
+Status: IMPLEMENTED 2026-12-23 (all criteria verified locally; CI has not run on it yet)
 Changes: `web/` only. Promised by [SPEC-foundation.md](SPEC-foundation.md) ("a design pass comes with `bills`, when real screens exist")
 and [SPEC-bills.md](SPEC-bills.md) ("its own delta, right after this module"). Everything not named here inherits from those specs.
 
