@@ -1,8 +1,10 @@
+> Parked 2026-12-24: `payments` is skipped for now (see spec/capability-map.md). Not started; no code was written.
+
 # Implementation Plan: payments
 
-Source spec: [spec/SPEC-payments.md](../spec/SPEC-payments.md)
-Task details: [tasks/todo.md](todo.md)
-Previous plans: [archive/](archive/) (still open there, for you: the four bills reviews, and bills criterion 1 in a browser on the Compose stack)
+Source spec: [spec/SPEC-payments.md](../../spec/SPEC-payments.md)
+Task details: [payments-todo-parked.md](payments-todo-parked.md)
+Previous plans: [archive/](.) (still open there, for you: the four bills reviews, and bills criterion 1 in a browser on the Compose stack)
 
 ## Overview
 

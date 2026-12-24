@@ -1,6 +1,6 @@
 # Spec: payments — V1
 
-Status: APPROVED 2026-12-24
+Status: APPROVED 2026-12-24, PARKED the same day (skipped for now; plan in tasks/archive/payments-plan-parked.md)
 Module id: `payments` (see [capability-map.md](capability-map.md)) · Depends on: `bills` (implemented)
 
 ## Objective

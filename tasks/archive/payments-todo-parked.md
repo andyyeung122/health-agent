@@ -1,6 +1,8 @@
+> Parked 2026-12-24: `payments` is skipped for now (see spec/capability-map.md). Not started; no code was written.
+
 # Tasks: payments
 
-Source: [spec/SPEC-payments.md](../spec/SPEC-payments.md) · Plan: [tasks/plan.md](plan.md)
+Source: [spec/SPEC-payments.md](../../spec/SPEC-payments.md) · Plan: [payments-plan-parked.md](payments-plan-parked.md)
 
 Done means: acceptance criteria met, new logic tested first, the suites of every app the task touches pass (`dotnet test` per solution;
 in `web/`: `npm test`, `npx tsc --noEmit`, `npm run lint`, `npm run build`), and the work is committed. Nothing is pushed without asking.

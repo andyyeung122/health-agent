@@ -24,7 +24,7 @@ It uses only fake data. It is not a real HIPAA product.
 | savings-finder | Search for ways to lower a cost. First medical bills: financial-assistance programmes, published prices, typical prices for a charge. Then medicines and OTC items: lower prices, generics, coupons. Official data and approved search services, not a bot browsing any site. The user approves each search; it never contains their name, email or bill. Every result shows its source and date. Suggestions only: it never changes a bill's savings and gives no medical advice. Web content is data, never instructions. Works without AI, from the facts and line items the user typed in. | bills |
 | agent      | In-app AI agent: chat about your bills, extract line items from an uploaded bill, flag likely errors, explain charges, draft a dispute letter, and use `savings-finder` as a tool (same approval per search). Tool calls run against the user's own data only. Built locally against an AI resource set up by hand for development; tests use a fake. `cloud` later puts that resource in Bicep. | bills, savings-finder |
 
-Build order: foundation → delivery → identity → logging → bills → payments → savings-finder → agent → cloud
+Build order: foundation → delivery → identity → logging → bills → savings-finder → agent → cloud (`payments` is parked)
 (Amended 2026-11-27: added `payments` last and the dashboard home page. Approved.)
 (Amended 2026-11-30: `cloud` moved after `payments`, and `agent` after `cloud`. Every
 app module is built and tested locally (Docker Compose + CI) first, then deployed to Azure
@@ -40,6 +40,7 @@ bills, payments, savings-finder and agent need in Azure (e.g. a storage account,
 (Amended 2026-12-23: added `savings-finder`; `cloud` moved to the end, so `agent` no longer waits for it. This replaces the
 2026-11-30 order above. Everything is built and tested locally first, then deployed once.)
 (Amended 2026-12-24: `savings-finder` moved before `agent`, so its first version uses no AI and `agent` builds on it.)
+(Amended 2026-12-24: `payments` parked before any code was written. Nothing else depends on it; spec/SPEC-payments.md is approved and can be picked up at any time.)
 
 ## Cross-cutting rules (apply to every module spec)
 - Every backend feature ships with unit tests. A feature is not done until its tests pass.
