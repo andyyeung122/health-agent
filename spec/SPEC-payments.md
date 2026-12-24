@@ -1,6 +1,6 @@
 # Spec: payments — V1
 
-Status: DRAFT 2026-12-23
+Status: APPROVED 2026-12-24
 Module id: `payments` (see [capability-map.md](capability-map.md)) · Depends on: `bills` (implemented)
 
 ## Objective
@@ -171,5 +171,4 @@ Commands are unchanged, plus `dotnet ef migrations add AddPayments --project App
 
 ## Open Questions
 
-1. Is Stripe in test mode fine, including creating a free account for the by-hand checks?
-2. Is no webhook until `cloud` fine (Decision 2)?
+None. Settled on approval (2026-12-24): Stripe in test mode with a free account, and no webhook until `cloud` (Decision 2).

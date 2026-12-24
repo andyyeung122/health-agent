@@ -1,96 +1,111 @@
-# Tasks: design pass
+# Tasks: payments
 
-Source: [spec/SPEC-design.md](../spec/SPEC-design.md) · Plan: [tasks/plan.md](plan.md)
+Source: [spec/SPEC-payments.md](../spec/SPEC-payments.md) · Plan: [tasks/plan.md](plan.md)
 
-Done means: acceptance criteria met, new logic tested first, `npm test`, `npx tsc --noEmit`, `npm run lint` and `npm run build` pass in `web/`,
-and the work is committed. Only `web/` changes, so the .NET suites aren't rerun. Nothing is pushed without asking.
+Done means: acceptance criteria met, new logic tested first, the suites of every app the task touches pass (`dotnet test` per solution;
+in `web/`: `npm test`, `npx tsc --noEmit`, `npm run lint`, `npm run build`), and the work is committed. Nothing is pushed without asking.
+Stripe's and EF Core's current docs are read before writing code that uses them.
 
 ---
 
-## Phase 1: The look
+## Phase 1: The fee
 
-### - [x] D1: Tokens, typeface, header, shared styles
+### - [ ] P1: The fee on the bill page
 
-**Description:** The spec's colour tokens (light and dark), the type scale and one focus ring in `globals.css`; the Arial rule goes. Atkinson
-Hyperlegible Next replaces Geist and Geist Mono. Header and account menu restyled. `components/styles.ts` holds the button, input and error styles.
+**Description:** `Fee.For(savedAmount)`; `GET /bills/{id}` gains `fee` and `paymentsEnabled` (false for now); the page's "Our fee" section shows the no-fee and
+"payments aren't set up" states, with how the fee was worked out and what the user keeps.
 
 **Acceptance criteria:**
-- [x] In the browser, body text computes to Atkinson Hyperlegible Next, digits all measure the same width with `tabular-nums`, and nothing is requested from Google.
-- [x] Header fits 360px without sideways scrolling, with a long email address.
-- [x] Focus ring visible on links, buttons and inputs, at least 3:1 in both modes. (13:1 light, 8.8:1 dark.)
+- [ ] The fee is right at $0, $2.49, $2.50, $612.50, $1,499.99, $1,500 and the largest amount; `fee` is `null` before `resolved`.
+- [ ] The page shows the amount, the 20% or the cap, and "You keep"; no savings and tiny savings each get their own sentence.
+- [ ] The Now block and the dashboard are unchanged.
 
-**Files:** `app/globals.css`, `app/layout.tsx`, `components/styles.ts`, `components/AccountMenu.tsx` · **Dependencies:** none · **Scope:** S
+**Verify:** WebAPI and web suites; look at it in the browser, light, dark and 360px.
+**Files:** `WebAPI/Fee.cs`, `Controllers/BillsController.cs`, `web/components/FeeSection.tsx`, `web/app/bills/[id]/page.tsx`, `web/lib/types.ts`, tests · **Dependencies:** none · **Scope:** M
 
 ---
 
-### - [x] D2: Dashboard
+## Checkpoint A
+- [ ] Review the fee section with you
 
-**Description:** Four-step progress track labelled `Step 2 of 4: Reviewing`; the table restyled, stacked below 640px with explicit roles; savings in green; empty state.
+---
+
+## Phase 2: Taking the payment
+
+### - [ ] P2: Stripe client and settings
+
+**Description:** `Stripe.net` behind `IPaymentProvider`; `Payments:StripeSecretKey` and `Payments:WebBaseUrl`.
 
 **Acceptance criteria:**
-- [x] Unit: the four progress labels; the table keeps its roles and headers; the existing empty-state and link tests pass.
-- [x] Browser: at 360px each bill is a stacked block, nothing scrolls sideways, and the accessibility tree still shows a table.
+- [ ] WebAPI starts without a key; refuses to start with one that isn't `sk_test_…` or `rk_test_…`, or with a key but no `WebBaseUrl`. The message never contains the key.
+- [ ] The request sent to Stripe holds only what the spec lists, is limited to cards, and carries the attempt id as its idempotency key (checked against a stub HTTP handler, not Stripe).
+- [ ] Each Stripe answer maps to open, paid, complete but unpaid, or expired; a timeout or Stripe error becomes one "unavailable" exception with no key or session id in it.
 
-**Files:** `components/BillTable.tsx`, `components/BillTable.test.tsx`, `app/page.tsx` · **Dependencies:** D1 · **Scope:** S
+**Verify:** WebAPI suites; the migration bundle's design-time start still works with only a connection string.
+**Files:** `WebAPI/PaymentProvider.cs`, `Program.cs`, `WebAPI.csproj`, tests · **Dependencies:** none · **Scope:** S
 
 ---
 
-### - [x] D3: Bill page and the Now block
+### - [ ] P3: Start a payment, at most once per bill
 
-**Description:** `BillAmounts` shows Now in its three states (no savings yet, savings applied, $0 savings). The page header, facts and progress restyled around it.
+**Description:** The `payments` table and `POST /bills/{id}/payment`, following "Paying at most once" in the spec.
 
 **Acceptance criteria:**
-- [x] Unit: each state's text and screen-reader sentence; Now is exact in cents (685.10 − 0.20 shows $684.90); $0 savings strike nothing out.
-- [x] Browser: applying savings with the demo controls changes Now from ink to green, with "Savings applied", without a reload; focus still lands on the progress.
+- [ ] `200 { url }`, `400`, `404`, `409` and `503` as in the contract; someone else's bill is `404` and nothing changes.
+- [ ] Two concurrent requests leave one row and use one attempt id; an open session is reused; an expired one is replaced; a paid one is recorded, then refused; nothing is started while Stripe is unreachable or a session is complete but unpaid.
+- [ ] A failure after the row is saved, or after Stripe answers, is repaired by pressing Pay again, with the same attempt id.
 
-**Files:** `components/BillAmounts.tsx` (+ test), `app/bills/[id]/page.tsx` · **Dependencies:** D2 · **Scope:** S
-
----
-
-## Checkpoint A: the direction
-- [x] Screenshots of dashboard and bill page (before and after savings), light and dark, 1280px and 360px
-- [x] Review with you before the rest is restyled
+**Verify:** WebAPI integration suite, including the migration on a database that already has bills, and the table's constraints.
+**Files:** `Controllers/PaymentsController.cs`, `Models/Payment.cs`, `Data/AppDbContext.cs`, migration, tests · **Dependencies:** P1, P2 · **Scope:** M
 
 ---
 
-## Phase 2: Everything else
+### - [ ] P4: Find out whether it was paid
 
-### - [x] D4: Upload form, line items, demo controls
-
-**Description:** Restyle the three with the tokens and shared styles. Demo controls keep their dashed outline. No change to behaviour or button names.
+**Description:** `GET /bills/{id}` asks Stripe while a payment is unfinished, and records it when paid. `paymentsEnabled` becomes real.
 
 **Acceptance criteria:**
-- [x] Existing tests pass unchanged, including the focus moves and kept values.
-- [x] Browser: usable at 360px; error states readable in light and dark.
+- [ ] `due`, `checking` and `paid` as in the contract; `paid_at` is set once, even when `GET` and `POST` find out together.
+- [ ] Stripe down or slow: the bill still loads within the 5 second limit, as `checking`.
+- [ ] Stripe isn't asked for bills with no payment started or already paid, nor by the dashboard.
 
-**Files:** `components/UploadBillForm.tsx`, `components/LineItems.tsx`, `components/StatusControls.tsx`, `app/bills/new/page.tsx` · **Dependencies:** D1 · **Scope:** S
+**Verify:** WebAPI integration suite.
+**Files:** `Controllers/BillsController.cs`, the shared "record it" code from P3, tests · **Dependencies:** P3 · **Scope:** S
 
 ---
 
-### - [x] D5: Sign-in, sign-up, code step, about, error, 404
+### - [ ] P5: Agree and pay on the page
 
-**Description:** Restyle the remaining pages. New `app/not-found.tsx` with a link to the dashboard.
+**Description:** The checkbox and **Pay $122.50** button, the `checking` and `paid` states, the `payFee` action, and HealthPortal's route.
 
 **Acceptance criteria:**
-- [x] Existing form tests pass unchanged.
-- [x] Browser: a made-up address and someone else's bill both show the new 404 page; `/about` stays static in the build output.
+- [ ] Pay needs the checkbox; success sends the browser to Stripe's address; an error is announced and focus stays put.
+- [ ] HealthPortal: no cookie `401`, no CSRF token `403`, body and answers passed through.
+- [ ] axe clean in every state, light and dark; works by keyboard; no sideways scroll at 360px.
 
-**Files:** `components/AuthForm.tsx`, `components/VerifyCodeForm.tsx`, `app/about/page.tsx`, `app/error.tsx`, `app/not-found.tsx` · **Dependencies:** D1 · **Scope:** S
+**Verify:** HealthPortal and web suites; browser run up to the point of leaving for Stripe.
+**Files:** `HealthPortal/Controllers/BillsController.cs`, `web/components/FeeSection.tsx`, `web/app/actions/bills.ts`, `web/app/bills/[id]/page.tsx`, tests · **Dependencies:** P4 · **Scope:** M
 
 ---
 
-### - [x] D6: All criteria, screenshots, docs
+## Phase 3: Finish
 
-**Description:** Run every success criterion, share the screenshots, then note the design in `SPEC-foundation.md` and `SPEC-bills.md` and mark the delta implemented.
+### - [ ] P6: Compose, all criteria, docs
+
+**Description:** Compose passes `STRIPE_SECRET_KEY` through (empty by default). Every success criterion is run, those that need Stripe against real test mode.
+Then `SPEC-bills.md` and `SPEC-payments.md` are updated.
+
+**Needs you first:** a free Stripe account and its test key, saved with a command I'll give you.
 
 **Acceptance criteria:**
-- [x] No raw palette colours or `dark:` left outside tests; axe clean on every page and state in criterion 3, light and dark; the B12 keyboard run passes.
-- [x] Screenshots shared before the last commit; every criterion ticked or listed as unverified.
+- [ ] With the test key: success, declined card then retry, going back, closing the tab after paying, two tabs.
+- [ ] Without it: the app and the CI smoke test still work.
+- [ ] Every criterion ticked, or listed as not verified; no key, session id or amount in the logs.
 
-**Files:** `spec/*.md`, fixes the checks turn up · **Dependencies:** D4, D5 · **Scope:** S
+**Files:** `compose.yaml`, `spec/*.md`, fixes the checks turn up · **Dependencies:** P5 · **Scope:** S
 
 ---
 
-## Checkpoint B: design complete
-- [x] Spec criteria 1–8 (screenshots reviewed 2026-12-23)
-- [x] Review with you
+## Checkpoint B: payments complete
+- [ ] Spec criteria 1–11
+- [ ] Review with you

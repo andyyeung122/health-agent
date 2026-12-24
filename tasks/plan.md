@@ -1,66 +1,70 @@
-# Implementation Plan: design pass
+# Implementation Plan: payments
 
-Source spec: [spec/SPEC-design.md](../spec/SPEC-design.md)
+Source spec: [spec/SPEC-payments.md](../spec/SPEC-payments.md)
 Task details: [tasks/todo.md](todo.md)
 Previous plans: [archive/](archive/) (still open there, for you: the four bills reviews, and bills criterion 1 in a browser on the Compose stack)
 
 ## Overview
 
-Tokens and type come first, because every page uses them. The two pages that carry the design, the dashboard and the bill page, come next,
-and you see them before the rest is restyled. A change of direction is cheap at that point and expensive later.
+Show the fee first, because it needs no Stripe and is useful alone. Then the Stripe client, then the pay-once logic, which is the risky part and
+gets the most tests. The page comes last. You only need a Stripe account for the final check.
 
 ## Dependency Graph
 
 ```
-D1 tokens, typeface, header, shared button and error styles
- ├── D2 dashboard: progress track, stacked rows on phones
- │    └── D3 bill page: the Now block
- │         └── Checkpoint A: you review the look
- │              ├── D4 upload form, line items, demo controls
- │              └── D5 sign-in, sign-up, code step, about, error, 404
- │                   └── D6 all criteria, screenshots, docs
+P1 fee shown on the bill (rule, API, page)
+ └── Checkpoint A: you see the fee section
+P2 Stripe client, settings, test-key guard
+ └── P3 payments table + POST /bills/{id}/payment, paying at most once   (needs P1, P2)
+      └── P4 GET /bills/{id} asks Stripe: paid, checking
+           └── P5 agree + Pay on the page, through HealthPortal
+                └── P6 Compose setting, all criteria with a real test key, docs   (needs your key)
+                     └── Checkpoint B: you pay a fee
 ```
 
-D4 and D5 don't depend on each other.
+P2 doesn't depend on P1. Everything else is in order.
 
 ## Architecture Decisions
 
-- **Dark mode lives in the tokens.** `globals.css` swaps the CSS variables under `prefers-color-scheme: dark`, so components name one colour and lose their `dark:` pairs.
-- **Shared styles are class strings in one file** (`components/styles.ts`: button, input, error), not wrapper components. Inputs and buttons keep their native elements.
-- **One focus ring rule** in `globals.css` for everything focusable, including the heading and progress that receive focus after Remove and status moves.
-- **`BillAmounts` is its own component**, because it has the only new logic (cents, three states) and needs tests. It renders on the server; the status action already refreshes the page.
-- **`#bill-progress` keeps its id and `tabIndex`**: the status controls move focus there.
-- **Geist Mono goes too.** Only the sign-in code uses it, and Atkinson already keeps `0/O` and `1/l/I` apart.
+- **`IPaymentProvider` has two methods:** create a session (amount, attempt id, return address → session id, url) and get one (→ open with its url, paid,
+  complete but unpaid, expired). Stripe's types stay inside its implementation, so tests use a Moq double and CI needs no key.
+- **The Stripe call happens outside any database transaction,** so a slow Stripe never holds a row lock. The order is: save the row with its attempt id,
+  call Stripe with that id as the idempotency key, then save the session id. A crash between any two steps is safe to repeat.
+- **Recording a payment is one conditional update** (`paid_at IS NULL`), called by both `GET` and `POST`, so it happens once whoever gets there first.
+- **No key means no provider call.** `paymentsEnabled` is false, `POST` answers `503`, and an unfinished payment shows as `checking`.
+- **The fee is worked out in one place,** `Fee.For(savedAmount)`. The page only displays what the API returns.
 
 ## Task List
 
-### Phase 1: The look
-- [x] D1: Tokens, typeface, header, shared styles
-- [x] D2: Dashboard
-- [x] D3: Bill page and the Now block
+### Phase 1: The fee
+- [ ] P1: The fee on the bill page
 
-### Checkpoint A: the direction
-- [x] Screenshots of dashboard and bill page, light and dark, 1280px and 360px
-- [x] Review with you before the rest is restyled
+### Checkpoint A
+- [ ] Review the fee section with you
 
-### Phase 2: Everything else
-- [x] D4: Upload form, line items, demo controls
-- [x] D5: Sign-in, sign-up, code step, about, error, 404
-- [x] D6: All criteria, screenshots, docs
+### Phase 2: Taking the payment
+- [ ] P2: Stripe client and settings
+- [ ] P3: Start a payment, at most once per bill
+- [ ] P4: Find out whether it was paid
+- [ ] P5: Agree and pay on the page
 
-### Checkpoint B: design complete
-- [x] Spec criteria 1–8
-- [x] Review with you
+### Phase 3: Finish
+- [ ] P6: Compose, all criteria, docs
+
+### Checkpoint B: payments complete
+- [ ] Spec criteria 1–11
+- [ ] Review with you
 
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| The typeface has no tabular figures | Med | Measured first thing in D1 (digit widths in the browser); Public Sans if not, and you're told |
-| Stacked rows lose table semantics | Med | Explicit roles, checked in the browser's accessibility tree at 360px |
-| Restyling breaks focus moves or keyboard flows | Med | Existing focus tests, plus the B12 keyboard run again in D6 |
-| Half-restyled app between D1 and D5 | Low | Nothing is pushed until you say so; old classes still render on the new background |
-| The font download at build time is blocked (Norton) | Low | Geist is already fetched the same way; the build shows it at once in D1 |
+| A bill gets paid twice | High | Unique index, idempotency key, look at the old session before starting a new one, nothing started while Stripe is unreachable. Each has its own test (P3), then tried by hand (P6) |
+| `Stripe.net` differs from the docs I read (`allowed_payment_method_types`, statuses) | Med | P2 checks the installed package before P3 builds on it |
+| The fake provider behaves differently from Stripe | Med | P6 repeats the flow against real test mode, including two tabs and a declined card |
+| A real key is used by mistake | High | WebAPI refuses to start unless the key is a test key (P2) |
+| Stripe is slow, so the bill page is slow | Low | 5 second limit, no retries on page load, and it is only asked while a payment is unfinished |
+| Norton blocks `docker build` here | Low | Compose is checked by CI on the next tag, as for `bills` |
 
 ## Open Questions
 
