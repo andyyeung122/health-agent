@@ -27,7 +27,7 @@ S4 and S5 don't depend on each other. If either is held up, the rest can still s
 
 ## Architecture Decisions
 
-- **`ISavingsSources` is the seam.** Controllers see only our own typed results; each site's format stays in its client. Tests of the API use a Moq double;
+- **One interface per site is the seam** (`ICmsClient`, …). Controllers see only our own typed results; each site's format stays in its client. Tests of the API use a Moq double;
   tests of the clients use a stub HTTP handler with real answers saved from the sources.
 - **Two outcomes, never mixed:** "nothing found" is a normal result; "unavailable" is one exception type, whatever went wrong. It carries no search term.
 - **Terms stay out of logs at the source.** The clients' `HttpClient` logging must not write addresses with their query, because the terms are in them. A test captures all logs, in S1.
@@ -38,8 +38,8 @@ S4 and S5 don't depend on each other. If either is held up, the rest can still s
 ## Task List
 
 ### Phase 1: Bills
-- [ ] S1: Hospital help
-- [ ] S2: Charge check
+- [x] S1: Hospital help
+- [x] S2: Charge check
 
 ### Checkpoint A
 - [ ] Try it on a bill, with you

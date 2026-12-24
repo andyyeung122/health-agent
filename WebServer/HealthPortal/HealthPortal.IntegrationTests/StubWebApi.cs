@@ -27,6 +27,7 @@ internal sealed class StubWebApi : HttpMessageHandler
     public string? LastDeviceToken { get; private set; }
     // Answers WebAPI's /bills/... routes (and POST /bills) when set; GET /bills keeps its fixed answer below.
     public Func<HttpRequestMessage, Task<HttpResponseMessage>>? Bills { get; set; }
+    public Func<HttpRequestMessage, Task<HttpResponseMessage>>? Savings { get; set; } // answers /savings/...
     private bool _signedOut; // like user_sessions.signed_out_at for the one stub session
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -35,6 +36,8 @@ internal sealed class StubWebApi : HttpMessageHandler
         var path = request.RequestUri!.AbsolutePath;
         if (Bills is not null && (path.StartsWith("/bills/") || (path == "/bills" && request.Method == HttpMethod.Post)))
             return await Bills(request); // before the JSON parsing below: uploads are multipart
+        if (Savings is not null && path.StartsWith("/savings/"))
+            return await Savings(request);
         var auth = request.Headers.Authorization?.ToString();
         var json = request.Content is null ? default : JsonDocument.Parse(await request.Content.ReadAsStringAsync(ct)).RootElement;
         var signedIn = new { status = "ok", accessToken = AccessToken, expiresAt = Now() + Lifetime };

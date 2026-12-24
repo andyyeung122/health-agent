@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -12,7 +13,9 @@ using LoggingService;
 using WebAPI;
 using WebAPI.Auth;
 using WebAPI.Data;
+using WebAPI.Controllers;
 using WebAPI.Models;
+using WebAPI.Savings;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddAlerts(); // emails Error/Critical logs through EmailAPI
@@ -102,6 +105,24 @@ var blobOptions = new BlobClientOptions
     Retry = { MaxRetries = 2, Delay = TimeSpan.FromSeconds(0.5), MaxDelay = TimeSpan.FromSeconds(2), NetworkTimeout = TimeSpan.FromSeconds(30) },
 };
 builder.Services.AddSingleton<IBillFileStore>(_ => new BlobBillFileStore(new BlobContainerClient(billFiles, BlobBillFileStore.ContainerName, blobOptions)));
+// Public data for `savings-finder`. No HttpClient logs: the addresses can hold search terms.
+builder.Services.AddHttpClient<ICmsClient, CmsClient>(c =>
+{
+    c.BaseAddress = new Uri(CmsClient.BaseUrl);
+    c.Timeout = TimeSpan.FromSeconds(10);
+    c.MaxResponseContentBufferSize = 2 * 1024 * 1024;
+    // data.cms.gov answers 403 to callers that don't say what they are.
+    c.DefaultRequestHeaders.UserAgent.ParseAdd("savings-lookup/1.0 (.NET HttpClient; public data lookup)");
+}).RemoveAllLoggers();
+builder.Services.AddRateLimiter(o =>
+{
+    o.AddPolicy(SavingsController.RateLimitPolicy, context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirstValue("sub") ?? "",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = SavingsController.LookupsPerMinute, Window = TimeSpan.FromMinutes(1) }));
+    o.OnRejected = async (context, _) => await Results.Problem(
+        title: $"You can search {SavingsController.LookupsPerMinute} times a minute. Please wait a minute and try again.",
+        statusCode: StatusCodes.Status429TooManyRequests).ExecuteAsync(context.HttpContext);
+});
 builder.Services.AddOpenApi(o => o.AddDocumentTransformer((document, _, _) =>
 {
     // Lets client tools send "Authorization: Bearer <jwt>" from /auth/token.
@@ -124,6 +145,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter(); // after authentication: the limit is per user
 app.MapControllers();
 app.MapHealthChecks("/health");
 

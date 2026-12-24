@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { BillAmounts } from "@/components/BillAmounts";
 import { Progress, date } from "@/components/BillTable";
 import { LineItems } from "@/components/LineItems";
+import { button } from "@/components/styles";
 import { StatusControls } from "@/components/StatusControls";
 import { addLineItem, advanceStatus, removeLineItem } from "@/app/actions/bills";
 import { getBill } from "@/lib/bff";
@@ -36,6 +38,8 @@ async function BillDetails({ params }: { params: PageProps<"/bills/[id]">["param
 
       {/* StatusControls moves focus here after a change. */}
       <div id="bill-progress" tabIndex={-1} className="mt-8"><Progress status={bill.status} named /></div>
+
+      <p className="mt-6"><Link href={`/bills/${bill.id}/savings`} className={button}>Look for savings</Link></p>
 
       {/* A plain link: the route answers with an attachment, so the browser downloads it. */}
       <a href={`/bills/${bill.id}/file`} className="mt-6 inline-block underline">Download the bill you uploaded</a>

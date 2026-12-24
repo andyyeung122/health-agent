@@ -15,3 +15,13 @@ export type LineItem = { id: number; description: string; amount: number };
 
 // GET /api/bills/{id}: the bill and its line items.
 export type BillDetail = Bill & { lineItems: LineItem[]; demoControls: boolean };
+
+// POST /api/savings/...: public data, with where it comes from and how old it is.
+export type SavingsSource = { name: string; url: string; asOf: string };
+export type HospitalResult = {
+  hospitals: { name: string; city: string; phone: string | null; nonprofit: boolean }[];
+  more: boolean;
+  source: SavingsSource;
+};
+export type ChargeFigures = { averageCharge: number; medicareAllowed: number };
+export type ChargeResult = { state: ChargeFigures | null; national: ChargeFigures | null; description: string | null; source: SavingsSource };

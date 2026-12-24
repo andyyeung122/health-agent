@@ -10,15 +10,15 @@ Current docs are read before writing code against a library or a source. Automat
 
 ## Phase 1: Bills
 
-### - [ ] S1: Hospital help
+### - [x] S1: Hospital help
 
 **Description:** From a bill, "Look for savings" opens `/bills/[id]/savings` with the hospital lookup, all the way to CMS. Includes the shared parts: `/api/savings/*` in
 HealthPortal, the rate limit, private logging, and the "We'll send" sentence.
 
 **Acceptance criteria:**
-- [ ] A real nonprofit hospital shows its name, city, phone and the assistance sentence; other ownership shows the other sentence; no match and source down read differently.
-- [ ] The sentence follows the fields and matches the outgoing request, which holds only name and state; `%` and `_` are not wildcards; nothing is sent before Search.
-- [ ] No name or state in captured logs or alerts, on success and failure; the 21st lookup in a minute gets `429` and a clear message; no cookie `401`, no CSRF token `403`.
+- [x] A real nonprofit hospital shows its name, city, phone and the assistance sentence; other ownership shows the other sentence; no match and source down read differently.
+- [x] The sentence follows the fields and matches the outgoing request, which holds only name and state; `%` and `_` are not wildcards; nothing is sent before Search.
+- [x] No name or state in captured logs or alerts, on success and failure; the 21st lookup in a minute gets `429` and a clear message; no cookie `401`, no CSRF token `403`.
 
 **Verify:** all three suites; one real lookup in the browser.
 **Files:** `WebAPI/Savings/{ISavingsSources,CmsClient}.cs`, `WebAPI/Controllers/SavingsController.cs`, `WebAPI/Program.cs`, `HealthPortal/Controllers/SavingsController.cs`,
@@ -26,14 +26,14 @@ HealthPortal, the rate limit, private logging, and the "We'll send" sentence.
 
 ---
 
-### - [ ] S2: Charge check
+### - [x] S2: Charge check
 
 **Description:** Pick a line item or type an amount, enter code, state and setting; Medicare's figures appear next to the user's charge.
 
 **Acceptance criteria:**
-- [ ] 73721, Illinois, office gives $1,265.69 and $129.26, "2024" and the source; national figures are shown too, and alone when the state has none.
-- [ ] "Hospital" shows the doctor's-part warning; both settings show that Medicare's amount isn't what the user owes.
-- [ ] A description is shown only for a letter-and-4-digits code, and is dropped in WebAPI, not just hidden on the page. The user's amount is never sent to WebAPI.
+- [x] 73721, Illinois, office gives $1,265.69 and $129.26, "2024" and the source; national figures are shown too, and alone when the state has none.
+- [x] "Hospital" shows the doctor's-part warning; both settings show that Medicare's amount isn't what the user owes.
+- [x] A description is shown only for a letter-and-4-digits code, and is dropped in WebAPI, not just hidden on the page. The user's amount is never sent to WebAPI.
 
 **Verify:** WebAPI and web suites; one real lookup in the browser.
 **Files:** `CmsClient.cs`, `SavingsController.cs`, `web/components/ChargeCheck.tsx`, `web/app/bills/[id]/savings/page.tsx`, `web/app/actions/savings.ts`, tests · **Dependencies:** S1 · **Scope:** M

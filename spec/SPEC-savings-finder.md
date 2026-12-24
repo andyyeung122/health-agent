@@ -61,8 +61,8 @@ These numbers are easy to misread, so the wording is part of the requirement:
 
 ## Privacy
 
-- **The user approves each search.** Beside every Search button: "We'll send **73721** and **Illinois** to Medicare's public data site (cms.gov)", kept in step with the
-  fields. Nothing is sent before the button is pressed; there is no search-as-you-type.
+- **The user approves each search.** Beside every Search button: "We'll send only the code **73721** to Medicare's public data site (data.cms.gov)", kept in step with the
+  fields. (The site returns every state for a code, so the state stays with us.) Nothing is sent before the button is pressed; there is no search-as-you-type.
 - **Medicines go to more than one place,** and the sentence says so: "We'll send **advil 200 mg tablet** to the National Library of Medicine, then its generic name to data.medicaid.gov,
   Cost Plus Drugs and Kroger." Finding a store is its own step with its own sentence: "We'll send **60614** to Kroger." It is optional: with no store chosen, Kroger gets nothing about the medicine.
 - **Only the lookup's own fields leave.** Never the user's name, email, account, bill number, amounts or free text from the bill. The one prefilled field is the hospital
@@ -77,7 +77,7 @@ WebAPI (Bearer). `POST` because the terms are sensitive; nothing is created.
 
 | Endpoint | Request → `200` |
 |---|---|
-| `POST /savings/hospitals` | `{ name, state }` → `{ hospitals: [{ name, city, phone, nonprofit }], source }`, at most 10 |
+| `POST /savings/hospitals` | `{ name, state }` → `{ hospitals: [{ name, city, phone, nonprofit }], more, source }`, at most 10 |
 | `POST /savings/charges` | `{ code, state, setting: "office" \| "facility" }` → `{ state: {averageCharge, medicareAllowed} \| null, national: {…} \| null, description?, source }` |
 | `POST /savings/stores` | `{ zip }` → `{ stores: [{ id, name, address }], source }`, the nearest 5 |
 | `POST /savings/medicines` | `{ name, storeId? }` → `{ brand?, generic?, delivered, store, pharmacyCost }`, the last three each `{ status, …, source }` |
@@ -108,32 +108,33 @@ which is used only if it is `https` on `www.costplusdrugs.com`.
 | `/medicines` | the medicine check, in the header menu for signed-in users: an optional store, found by ZIP code, then the medicine's name. Results show the two sellers first and the pharmacy cost, as a reference, last |
 
 Existing design tokens, form styles and error boxes. Results are announced to screen readers. The code field explains where to find it: "a 5-character code on an
-itemised bill. If yours has none, ask the provider for an itemised bill."
+itemized bill. If yours has none, ask the provider for an itemized bill."
 
 ## Procedure codes and the AMA licence
 
 Most procedure codes (CPT) belong to the American Medical Association, which says products containing them need a licence. So V1:
 
-- **ships no code list and shows no CPT descriptions.** The user copies the code from their own bill. The public-domain codes (a letter and 4 digits) do show their description;
+- **ships no code list and shows no CPT descriptions.** The user copies the code from their own bill. The public-domain codes (a letter and 4 digits) do show their description, except dental D codes, which belong to the American Dental Association;
 - keeps no codes in the database.
 
 Whether even this needs a licence for a public product is **not settled by anything I found**. It must be answered by the AMA before `cloud` puts the app online.
 
 ## Tech Stack
 
-No new packages, no database change, no new containers. WebAPI gets one typed `HttpClient` per site behind an `ISavingsSources` interface, and ASP.NET Core's built-in rate limiter.
+No new packages, no database change, no new containers. WebAPI gets one typed `HttpClient` per site behind its own interface (`ICmsClient`, as `IEmailClient` is today), and ASP.NET Core's built-in rate limiter.
 
 - `Kroger:ClientId` and `Kroger:ClientSecret`: optional, from user-secrets or `.env`. Without them the store part says "Store prices aren't set up" and the rest works.
   You create the account; the secret never goes in the chat or the repo. Its access token is kept in memory only.
 - Kroger allows 10,000 product searches a day. Its answers are never stored.
 - The NADAC dataset changes id every January, so WebAPI finds the newest one by title and remembers it for a day. The first days of a year may still use the old one, with its date shown.
 - The Medicare dataset id and its year are pinned together in config, so the year on the page is always true. Updating them is a yearly job.
+- Every request says what is calling, in a generic way (`savings-lookup/1.0 (.NET HttpClient; public data lookup)`): data.cms.gov refuses callers that don't. It never names the user or this project.
 - RxNav allows 20 requests a second and asks for a credit line, shown on `/medicines`.
 
 ```
 ApplicationServer/WebAPI/WebAPI/
   Controllers/SavingsController.cs     → the three lookups, validation, rate limit
-  Savings/                             → ISavingsSources, CmsClient, MedicineClient, CostPlusClient, KrogerClient
+  Savings/                             → CmsClient, MedicineClient, CostPlusClient, KrogerClient
 WebServer/HealthPortal/…/SavingsController.cs → forwards them
 web/  app/bills/[id]/savings/page.tsx, app/medicines/page.tsx, app/actions/savings.ts,
       components/HospitalSearch.tsx, ChargeCheck.tsx, MedicineSearch.tsx (+ tests)
