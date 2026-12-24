@@ -1,6 +1,6 @@
 # Spec: savings-finder — V1
 
-Status: DRAFT 2026-12-24
+Status: APPROVED 2026-12-24
 Module id: `savings-finder` (see [capability-map.md](capability-map.md)) · Depends on: `bills` (implemented)
 
 ## Objective
