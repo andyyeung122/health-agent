@@ -1,6 +1,6 @@
 # Spec: cloud — V1
 
-Status: APPROVED 2026-11-30, PARKED (built last, after `savings-finder`; needs a delta for the resources of identity, bills, payments, agent and savings-finder first)
+Status: APPROVED 2026-11-30, PARKED (built last, after `agent`; needs a delta for the resources of identity, bills, payments, savings-finder and agent first)
 
 Owed to that delta by `bills`: a storage account with a private container (no public blob access, no SAS links), reached through the
 managed identity instead of `BillFiles:ConnectionString`; `Bills:DemoControls` left off; Defender for Storage for uploaded files; and

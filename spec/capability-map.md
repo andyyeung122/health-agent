@@ -21,10 +21,10 @@ It uses only fake data. It is not a real HIPAA product.
 | logging    | Error alerting: a shared .NET library in `Tools/LoggingService/` that every .NET app plugs into `ILogger`. Error/Critical logs and unhandled exceptions send a throttled alert email (no personal data) through a new EmailAPI template endpoint to the addresses in config (`Alerts:To`). Locally they land in Mailpit; mainly for debugging higher environments. | identity (EmailAPI) |
 | bills      | Upload a bill (PDF/image) to blob storage, give bills an owner, record line items, change status (`uploaded → reviewing → negotiating → resolved`). The dashboard shows only your own bills. | identity |
 | payments   | Payment workflow on resolved bills: show the fee (20% of savings, capped at $300), get the user's consent, pay it (provider TBD in its spec, test mode only). | bills |
-| agent      | In-app AI agent: chat about your bills, extract line items from an uploaded bill, flag likely errors, explain charges, draft a dispute letter. Tool calls run against the user's own data only. Built locally against an AI resource set up by hand for development; tests use a fake. `cloud` later puts that resource in Bicep. | bills |
-| savings-finder | Search for ways to lower a cost. First medical bills: financial-assistance programmes, published prices, typical prices for a charge. Then medicines and OTC items: lower prices, generics, coupons. Official data and approved search services, not a bot browsing any site. The user approves each search; it never contains their name, email or bill. Every result shows its source and date. Suggestions only: it never changes a bill's savings and gives no medical advice. Web content is data, never instructions. | bills, agent |
+| savings-finder | Search for ways to lower a cost. First medical bills: financial-assistance programmes, published prices, typical prices for a charge. Then medicines and OTC items: lower prices, generics, coupons. Official data and approved search services, not a bot browsing any site. The user approves each search; it never contains their name, email or bill. Every result shows its source and date. Suggestions only: it never changes a bill's savings and gives no medical advice. Web content is data, never instructions. Works without AI, from the facts and line items the user typed in. | bills |
+| agent      | In-app AI agent: chat about your bills, extract line items from an uploaded bill, flag likely errors, explain charges, draft a dispute letter, and use `savings-finder` as a tool (same approval per search). Tool calls run against the user's own data only. Built locally against an AI resource set up by hand for development; tests use a fake. `cloud` later puts that resource in Bicep. | bills, savings-finder |
 
-Build order: foundation → delivery → identity → logging → bills → payments → agent → savings-finder → cloud
+Build order: foundation → delivery → identity → logging → bills → payments → savings-finder → agent → cloud
 (Amended 2026-11-27: added `payments` last and the dashboard home page. Approved.)
 (Amended 2026-11-30: `cloud` moved after `payments`, and `agent` after `cloud`. Every
 app module is built and tested locally (Docker Compose + CI) first, then deployed to Azure
@@ -35,10 +35,11 @@ be added alongside it in `cloud`.)
 
 `cloud`'s spec was approved before the reorder (spec/SPEC-cloud.md, plan in
 tasks/archive/cloud-plan-parked.md). Before it is built, a delta adds whatever identity,
-bills, payments, agent and savings-finder need in Azure (e.g. a storage account, the AI resource, their secrets).
+bills, payments, savings-finder and agent need in Azure (e.g. a storage account, the AI resource, their secrets).
 
 (Amended 2026-12-23: added `savings-finder`; `cloud` moved to the end, so `agent` no longer waits for it. This replaces the
 2026-11-30 order above. Everything is built and tested locally first, then deployed once.)
+(Amended 2026-12-24: `savings-finder` moved before `agent`, so its first version uses no AI and `agent` builds on it.)
 
 ## Cross-cutting rules (apply to every module spec)
 - Every backend feature ships with unit tests. A feature is not done until its tests pass.
