@@ -51,6 +51,7 @@ public class SavingsTests : IDisposable
     [Theory]
     [InlineData("hospitals")]
     [InlineData("charges")]
+    [InlineData("medicines")]
     public async Task Lookups_NeedACookieAndTheCsrfToken_ThenForwardTheBody(string lookup)
     {
         Assert.Equal(HttpStatusCode.Unauthorized, (await _app.CreateClient().SendAsync(Search(lookup, "x"), Ct)).StatusCode);

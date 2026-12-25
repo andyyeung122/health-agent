@@ -45,7 +45,7 @@ S4 and S5 don't depend on each other. If either is held up, the rest can still s
 - [ ] Try it on a bill, with you
 
 ### Phase 2: Medicines
-- [ ] S3: Generic name and pharmacy cost
+- [x] S3: Generic name and pharmacy cost
 - [ ] S4: Delivered price from Cost Plus Drugs
 
 ### Checkpoint B

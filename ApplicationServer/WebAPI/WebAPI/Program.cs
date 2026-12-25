@@ -106,14 +106,18 @@ var blobOptions = new BlobClientOptions
 };
 builder.Services.AddSingleton<IBillFileStore>(_ => new BlobBillFileStore(new BlobContainerClient(billFiles, BlobBillFileStore.ContainerName, blobOptions)));
 // Public data for `savings-finder`. No HttpClient logs: the addresses can hold search terms.
-builder.Services.AddHttpClient<ICmsClient, CmsClient>(c =>
+static void PublicData(HttpClient c, string baseUrl)
 {
-    c.BaseAddress = new Uri(CmsClient.BaseUrl);
+    c.BaseAddress = new Uri(baseUrl);
     c.Timeout = TimeSpan.FromSeconds(10);
     c.MaxResponseContentBufferSize = 2 * 1024 * 1024;
     // data.cms.gov answers 403 to callers that don't say what they are.
     c.DefaultRequestHeaders.UserAgent.ParseAdd("savings-lookup/1.0 (.NET HttpClient; public data lookup)");
-}).RemoveAllLoggers();
+}
+builder.Services.AddMemoryCache();
+builder.Services.AddHttpClient<ICmsClient, CmsClient>(c => PublicData(c, CmsClient.BaseUrl)).RemoveAllLoggers();
+builder.Services.AddHttpClient<IRxNavClient, RxNavClient>(c => PublicData(c, RxNavClient.BaseUrl)).RemoveAllLoggers();
+builder.Services.AddHttpClient<INadacClient, NadacClient>(c => PublicData(c, NadacClient.BaseUrl)).RemoveAllLoggers();
 builder.Services.AddRateLimiter(o =>
 {
     o.AddPolicy(SavingsController.RateLimitPolicy, context => RateLimitPartition.GetFixedWindowLimiter(

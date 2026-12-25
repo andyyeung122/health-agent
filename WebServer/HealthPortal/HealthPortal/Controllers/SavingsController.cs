@@ -14,4 +14,7 @@ public class SavingsController(IApiClient api, ILogger<SavingsController> logger
 
     [HttpPost("charges")]
     public Task<IActionResult> Charges(CancellationToken ct) => Forward(HttpMethod.Post, "savings/charges", ct, withBody: true);
+
+    [HttpPost("medicines")]
+    public Task<IActionResult> Medicines(CancellationToken ct) => Forward(HttpMethod.Post, "savings/medicines", ct, withBody: true);
 }

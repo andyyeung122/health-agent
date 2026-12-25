@@ -47,17 +47,17 @@ HealthPortal, the rate limit, private logging, and the "We'll send" sentence.
 
 ## Phase 2: Medicines
 
-### - [ ] S3: Generic name and pharmacy cost
+### - [x] S3: Generic name and pharmacy cost
 
 **Description:** `/medicines` in the header menu: a name becomes its generic (RxNav), then what pharmacies pay (NADAC).
 
 **Acceptance criteria:**
-- [ ] "advil 200 mg tablet" gives ibuprofen 200 MG Oral Tablet, a price per tablet with its date, and the pharmacist and "not the shelf price" sentences.
-- [ ] A name with no strength asks for one; an unknown name says nothing was found; a generic typed directly works; pharmacy cost down still shows the generic.
-- [ ] The newest NADAC dataset is used, and the previous one while a new year's is empty. RxNav's credit line is on the page.
+- [x] "advil 200 mg tablet" gives ibuprofen 200 MG Oral Tablet, a price per tablet with its date, and the pharmacist and "not the shelf price" sentences.
+- [x] A name with no strength asks for one; an unknown name says nothing was found; a generic typed directly works; pharmacy cost down still shows the generic.
+- [x] The newest NADAC dataset is used, and the previous one while a new year's is empty. RxNav's credit line is on the page.
 
 **Verify:** WebAPI, HealthPortal and web suites; real lookups in the browser.
-**Files:** `WebAPI/Savings/MedicineClient.cs`, `SavingsController.cs`, `web/app/medicines/page.tsx`, `web/components/{MedicineSearch,AccountMenu}.tsx`, tests · **Dependencies:** S1 · **Scope:** M
+**Files:** `WebAPI/Savings/{RxNavClient,NadacClient}.cs`, `SavingsController.cs`, `web/app/medicines/page.tsx`, `web/components/{MedicineSearch,AccountMenu}.tsx`, tests · **Dependencies:** S1 · **Scope:** M
 
 ---
 

@@ -17,6 +17,8 @@ describe("redirectFor", () => {
     ["/bills/123", false, { to: "/sign-in" }],
     ["/bills/123/file", false, { to: "/sign-in" }],
     ["/billsx", false, null],
+    ["/medicines", false, { to: "/sign-in" }],
+    ["/medicines", true, null],
     ["/session-expired", true, { to: "/sign-in", clearSession: true }],
     ["/session-expired", false, { to: "/sign-in", clearSession: true }],
   ])("%s with session=%s → %j", (path, hasSession, expected) => {

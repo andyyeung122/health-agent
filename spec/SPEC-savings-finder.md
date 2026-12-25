@@ -51,6 +51,8 @@ These numbers are easy to misread, so the wording is part of the requirement:
 - **Charge.** "Medicare's amount isn't what you owe. It's a reference you can use when you ask for a lower price." For care in a hospital or facility
   the figure covers **only the doctor's part**, not the hospital's own fee, and says so. The user chooses "office or clinic" or "hospital".
 - **Medicine.** Always with "Ask a pharmacist or doctor before switching."
+  - **The match:** RxNav always offers something ("asprin 81 mg" gives acetaminophen, "advil 300 mg" gives Advil 200 mg). So weak matches, and products without the strength that was typed, count as nothing found.
+    A matched generic *name* doesn't mean a generic is sold: with no pharmacy cost, the page says it may not be sold yet.
   - **Cost Plus Drugs:** the delivered total first, then its parts, for 30 and 90 units. Never the unit price alone. "It may ask for a prescription, even for something sold over the counter."
   - **Kroger:** store name, product, size, and price exactly as returned. A sale shows both prices ("$8.99, now $6.49"). Up to 5 products, cheapest per tablet first; that figure is
     ours, labelled so, and left out when the size can't be read. "Prices can change; check at the store."
@@ -63,8 +65,8 @@ These numbers are easy to misread, so the wording is part of the requirement:
 
 - **The user approves each search.** Beside every Search button: "We'll send only the code **73721** to Medicare's public data site (data.cms.gov)", kept in step with the
   fields. (The site returns every state for a code, so the state stays with us.) Nothing is sent before the button is pressed; there is no search-as-you-type.
-- **Medicines go to more than one place,** and the sentence says so: "We'll send **advil 200 mg tablet** to the National Library of Medicine, then its generic name to data.medicaid.gov,
-  Cost Plus Drugs and Kroger." Finding a store is its own step with its own sentence: "We'll send **60614** to Kroger." It is optional: with no store chosen, Kroger gets nothing about the medicine.
+- **Medicines go to more than one place,** and the sentence says so: "We'll send **advil 200 mg tablet** to the National Library of Medicine, then the product codes of its generic to data.medicaid.gov,
+  and its generic name to Cost Plus Drugs and Kroger." Finding a store is its own step with its own sentence: "We'll send **60614** to Kroger." It is optional: with no store chosen, Kroger gets nothing about the medicine.
 - **Only the lookup's own fields leave.** Never the user's name, email, account, bill number, amounts or free text from the bill. The one prefilled field is the hospital
   name, from the bill's provider; it can be edited, and shows in the sentence above.
 - The request comes from our server, so the source doesn't see the user's browser or address.
@@ -80,9 +82,10 @@ WebAPI (Bearer). `POST` because the terms are sensitive; nothing is created.
 | `POST /savings/hospitals` | `{ name, state }` → `{ hospitals: [{ name, city, phone, nonprofit }], more, source }`, at most 10 |
 | `POST /savings/charges` | `{ code, state, setting: "office" \| "facility" }` → `{ state: {averageCharge, medicareAllowed} \| null, national: {…} \| null, description?, source }` |
 | `POST /savings/stores` | `{ zip }` → `{ stores: [{ id, name, address }], source }`, the nearest 5 |
-| `POST /savings/medicines` | `{ name, storeId? }` → `{ brand?, generic?, delivered, store, pharmacyCost }`, the last three each `{ status, …, source }` |
+| `POST /savings/medicines` | `{ name, storeId? }` → `{ brand?, generic?, choices, more, source, delivered, store, pharmacyCost }`, the last three each `{ status, …, source }` |
 
 - `status` is `ok`, `notFound`, `unavailable` or `notSetUp` (no Kroger key), so one seller being down never hides the others. They are asked in parallel.
+- One product matched: `generic` and the prices. Several: `choices`, at most 10, and no prices; picking one fills the field, and the user searches again. None: neither.
 - `source` is `{ name, url, asOf }`. Nothing found is a `200` with empty fields.
 - `502` for medicines only when the name can't be looked up at all.
 - `400` ValidationProblem · `429` more than 20 lookups a minute per user · `502` the source failed or took more than 10 seconds.
@@ -94,7 +97,7 @@ WebAPI (Bearer). `POST` because the terms are sensitive; nothing is created.
 | hospital `name` | 3–100 characters after trimming; `%` and `_` are plain characters, not wildcards |
 | `state` | one of the 50 states or DC |
 | `code` | 5 digits, or 4 digits and a letter, or a letter and 4 digits |
-| medicine `name` | 3–100 characters |
+| medicine `name` | 3–200 characters |
 | `zip` / `storeId` | 5 digits / 8 letters or digits |
 
 **Everything a source returns is untrusted:** parsed into typed fields, size-limited to 2 MB, shown as plain text, never as HTML or as a link. Links are fixed in our code, except Cost Plus Drugs' product link,
@@ -121,7 +124,7 @@ Whether even this needs a licence for a public product is **not settled by anyth
 
 ## Tech Stack
 
-No new packages, no database change, no new containers. WebAPI gets one typed `HttpClient` per site behind its own interface (`ICmsClient`, as `IEmailClient` is today), and ASP.NET Core's built-in rate limiter.
+No new packages, no database change, no new containers. WebAPI gets one typed `HttpClient` per site behind its own interface (`ICmsClient`, `IRxNavClient`, `INadacClient`, as `IEmailClient` is today), and ASP.NET Core's built-in rate limiter.
 
 - `Kroger:ClientId` and `Kroger:ClientSecret`: optional, from user-secrets or `.env`. Without them the store part says "Store prices aren't set up" and the rest works.
   You create the account; the secret never goes in the chat or the repo. Its access token is kept in memory only.
@@ -134,7 +137,7 @@ No new packages, no database change, no new containers. WebAPI gets one typed `H
 ```
 ApplicationServer/WebAPI/WebAPI/
   Controllers/SavingsController.cs     → the three lookups, validation, rate limit
-  Savings/                             → CmsClient, MedicineClient, CostPlusClient, KrogerClient
+  Savings/                             → CmsClient, RxNavClient, NadacClient, CostPlusClient, KrogerClient
 WebServer/HealthPortal/…/SavingsController.cs → forwards them
 web/  app/bills/[id]/savings/page.tsx, app/medicines/page.tsx, app/actions/savings.ts,
       components/HospitalSearch.tsx, ChargeCheck.tsx, MedicineSearch.tsx (+ tests)

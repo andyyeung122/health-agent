@@ -25,3 +25,12 @@ export type HospitalResult = {
 };
 export type ChargeFigures = { averageCharge: number; medicareAllowed: number };
 export type ChargeResult = { state: ChargeFigures | null; national: ChargeFigures | null; description: string | null; source: SavingsSource };
+// One product matched: generic and pharmacyCost. Several: choices. None: neither.
+export type MedicineResult = {
+  brand: string | null;
+  generic: string | null;
+  choices: string[];
+  more: boolean;
+  source: SavingsSource;
+  pharmacyCost: { status: "ok" | "notFound" | "unavailable"; low: number | null; high: number | null; unit: string | null; source: SavingsSource | null } | null;
+};

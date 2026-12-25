@@ -5,6 +5,7 @@ import { bffFetch } from "@/lib/bff";
 import { problemMessage } from "@/lib/problem";
 import type { HospitalState } from "@/components/HospitalSearch";
 import type { ChargeState } from "@/components/ChargeCheck";
+import type { MedicineState } from "@/components/MedicineSearch";
 
 const unavailable = "We couldn't search right now. Please try again in a minute.";
 
@@ -27,6 +28,10 @@ async function lookup<T>(path: string, form: FormData, fields: string[]): Promis
 
 export async function findHospitals(_: HospitalState, form: FormData): Promise<HospitalState> {
   return lookup("hospitals", form, ["name", "state"]);
+}
+
+export async function findMedicine(_: MedicineState, form: FormData): Promise<MedicineState> {
+  return lookup("medicines", form, ["name"]);
 }
 
 export async function checkCharge(_: ChargeState, form: FormData): Promise<ChargeState> {
