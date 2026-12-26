@@ -64,6 +64,7 @@ HealthPortal, the rate limit, private logging, and the "We'll send" sentence.
 ### - [ ] S4: Delivered price from Cost Plus Drugs
 
 **Needs you first:** read their terms of use in your browser, and whether they want a prescription for over-the-counter items.
+Searched 2026-12-26, not settled: a search excerpt of their terms (not the page itself) licenses their apps for "personal, non-commercial use"; no terms for the API were found, nor an answer on over-the-counter items.
 
 **Acceptance criteria:**
 - [ ] The delivered total for 30 and 90 units comes first, then tablets, fee and shipping; it matches their API's own total. Matched by RxNorm id, never by name alone.
@@ -99,7 +100,7 @@ HealthPortal, the rate limit, private logging, and the "We'll send" sentence.
 ### - [ ] S6: All criteria, source check script, docs
 
 **Acceptance criteria:**
-- [ ] `scripts/check-savings-sources.sh` reports each source as fine or changed.
+- [ ] `scripts/check-savings-sources.sh` reports each source as fine or changed. (Done for Medicare, RxNorm and NADAC; S4 and S5 add theirs.)
 - [ ] Every success criterion ticked, or listed as not verified: axe in light and dark, keyboard, 360px, and logs of all apps searched for the terms used.
 - [ ] `SPEC-savings-finder.md` and the capability map updated.
 
